@@ -29,6 +29,11 @@ export class DataStore {
     return s as Slot<Row<T>>;
   }
 
+  /** Current rows for a table (empty until loaded). */
+  get<T extends TableName>(t: T): Row<T>[] {
+    return (this.slot(t).data ?? []) as Row<T>[];
+  }
+
   snapshot<T extends TableName>(t: T): Slot<Row<T>> {
     return this.slot(t);
   }

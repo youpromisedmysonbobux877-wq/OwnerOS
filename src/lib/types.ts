@@ -539,6 +539,15 @@ export interface Competitor {
   created_at: string;
 }
 
+export interface RolePermission {
+  id: string;
+  business_id: string;
+  role: Role;
+  permission: string;
+  allowed: boolean;
+  created_at: string;
+}
+
 export interface AuditLog {
   id: string;
   business_id: string;
@@ -587,5 +596,6 @@ export interface Tables {
   ai_recommendations: AiRecommendation;
   competitors: Competitor;
   audit_logs: AuditLog;
+  role_permissions: RolePermission;
 }
 export type TableName = keyof Tables;

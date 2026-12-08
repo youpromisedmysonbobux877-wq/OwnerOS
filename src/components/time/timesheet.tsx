@@ -133,6 +133,8 @@ export function TimesheetWeek({ employeeId, week, mode }: { employeeId: string; 
   const sheets = useTable("timesheets").data;
   const approvals = useTable("timesheet_approvals").data;
   const employees = useTable("employees").data;
+  const perms = useTable("role_permissions").data;
+  const canApprove = role === "owner" || (role === "manager" && perms.some((p) => p.role === "manager" && p.permission === "approve_timesheets" && p.allowed));
   const emp = employees.find((e) => e.id === employeeId);
   const cur = business?.currency ?? "USD";
   const [editing, setEditing] = React.useState<TimeEntry | null>(null);
@@ -223,14 +225,15 @@ export function TimesheetWeek({ employeeId, week, mode }: { employeeId: string; 
               <span><Button size="sm" disabled={!weekOver || !!openEntry} onClick={() => run(() => upsertSheet("submitted", "submitted", null), "Timesheet submitted")}><Send className="size-3.5" /> {status === "changes_requested" ? "Resubmit" : "Submit for approval"}</Button></span>
             </Tooltip>
           )}
-          {mode === "manager" && status === "submitted" && (
+          {mode === "manager" && status === "submitted" && canApprove && (
             <>
-              <Button size="sm" onClick={() => run(() => upsertSheet("approved", "approved", null), "Timesheet approved")} disabled={flaggedCount > 0 || (role === "employee")}><CheckCircle2 className="size-3.5" /> Approve</Button>
+              <Button size="sm" onClick={() => run(() => upsertSheet("approved", "approved", null), "Timesheet approved")} disabled={flaggedCount > 0}><CheckCircle2 className="size-3.5" /> Approve</Button>
               <Button size="sm" variant="outline" onClick={() => setRequesting(true)}><MessageSquareWarning className="size-3.5" /> Request changes</Button>
               {flaggedCount > 0 && <span className="text-xs text-muted-foreground">Resolve flagged entries before approving.</span>}
             </>
           )}
-          {mode === "manager" && status === "approved" && <Button size="sm" variant="outline" onClick={() => run(() => upsertSheet("open", "reopened", null), "Timesheet reopened")}><RotateCcw className="size-3.5" /> Reopen</Button>}
+          {mode === "manager" && status === "submitted" && !canApprove && <span className="text-xs text-muted-foreground">The owner has not given managers permission to approve timesheets.</span>}
+          {mode === "manager" && status === "approved" && canApprove && <Button size="sm" variant="outline" onClick={() => run(() => upsertSheet("open", "reopened", null), "Timesheet reopened")}><RotateCcw className="size-3.5" /> Reopen</Button>}
           {mode === "manager" && status === "open" && <span className="text-xs text-muted-foreground">Not submitted yet.</span>}
         </div>
 

@@ -26,6 +26,15 @@ export function useFinance() {
 }
 
 /** Cross-module alerts. Employees never call this (it reads financial tables). */
+/** Maps each insight kind to the alert preference that controls it (Settings → Notifications). */
+const ALERT_PREF: Record<string, string> = {
+  invoice_overdue: "overdue_invoices", expense_spike: "expense_spikes", revenue_decline: "revenue_decline",
+  client_stale: "client_followups", follow_up_due: "client_followups", proposal_follow_up: "client_followups",
+  deadline: "task_deadlines", tasks_overdue: "task_deadlines", project_behind: "task_deadlines",
+  forgot_clock_out: "time_alerts", time_flag: "time_alerts", timesheet_approval: "time_alerts",
+  meeting: "meetings", document_expiring: "documents", goal_at_risk: "goals", email_action: "emails",
+};
+
 export function useInsights() {
   const { business } = useSession();
   const settings = useSettings();
@@ -78,7 +87,9 @@ export function useInsights() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, settings, business?.currency, ...Object.values(t).map((x) => x.data)]);
   const hidden = new Set(recs.data.filter((r) => r.key && (r.status === "done" || r.status === "dismissed")).map((r) => r.key));
-  return { insights: insights.filter((i) => !hidden.has(i.id)), all: insights, loading, recs: recs.data };
+  const prefs = settings.notification_prefs ?? {};
+  const muted = (i: Insight) => prefs[ALERT_PREF[i.kind] ?? ""] === false;
+  return { insights: insights.filter((i) => !hidden.has(i.id) && !muted(i)), all: insights, loading, recs: recs.data };
 }
 
 export function useInsightActions() {
