@@ -70,6 +70,11 @@ export class SupabaseAdapter implements DataAdapter {
     return { entry: data as ClockResult["entry"] };
   }
 
+  async flagEntry(_businessId: string, entryId: string, reason: string): Promise<void> {
+    const { error } = await this.sb.rpc("flag_time_entry", { p_entry: entryId, p_reason: reason });
+    if (error) throw new Error(error.message);
+  }
+
   async uploadFile(businessId: string, file: File, folder: string): Promise<string> {
     const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = `${businessId}/${folder}/${crypto.randomUUID()}-${safe}`;

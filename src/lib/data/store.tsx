@@ -104,6 +104,18 @@ export class DataStore {
     if (t === "tasks") void this.load("task_assignments", true);
   }
 
+  /** Clock actions run server-side in live mode (server timestamps, one active session per employee). */
+  async clock(action: "clock_in" | "clock_out" | "start_break" | "end_break", employeeId: string) {
+    const r = await this.adapter.clock(action, this.businessId, employeeId);
+    await this.refresh("time_entries", "break_records");
+    return r;
+  }
+
+  async flagEntry(entryId: string, reason: string) {
+    await this.adapter.flagEntry(this.businessId, entryId, reason);
+    await this.refresh("time_entries");
+  }
+
   refresh(...tables: TableName[]) {
     return Promise.all(tables.map((t) => this.load(t, true)));
   }

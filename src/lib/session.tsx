@@ -165,7 +165,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const store = React.useMemo(() => {
     if (!business) return null;
-    return new DataStore(mode === "demo" ? new DemoAdapter() : new SupabaseAdapter(), business.id);
+    return new DataStore(mode === "demo" ? new DemoAdapter({ role: demoRole, employeeId: demoRole === "employee" ? "e-maya" : "e-alex" }) : new SupabaseAdapter(), business.id);
     // re-create the store when the business, mode, or demo role changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [business?.id, mode, demoRole, version]);

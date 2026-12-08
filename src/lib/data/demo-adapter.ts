@@ -1,5 +1,5 @@
 import type { DataAdapter, NewRow, Row, ClockResult } from "./adapter";
-import type { TableName, Tables, TimeEntry, BreakRecord } from "../types";
+import type { TableName, Tables, TimeEntry, BreakRecord, Role } from "../types";
 import { buildDemoData } from "./seed";
 import { uid } from "../utils";
 
@@ -15,7 +15,8 @@ export class DemoAdapter implements DataAdapter {
   private db: Db;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor() {
+  /** The demo mirrors the database's row-level security for the employee view, so the portal shows exactly what a real employee could see. */
+  constructor(private viewer: { role: Role; employeeId: string | null } = { role: "owner", employeeId: null }) {
     this.db = this.load();
   }
 
@@ -57,7 +58,31 @@ export class DemoAdapter implements DataAdapter {
   }
 
   async list<T extends TableName>(table: T): Promise<Row<T>[]> {
-    return this.tick(this.db[table] as Row<T>[]);
+    return this.tick(this.visible(table));
+  }
+
+  private visible<T extends TableName>(table: T): Row<T>[] {
+    const rows = this.db[table] as Row<T>[];
+    if (this.viewer.role !== "employee") return rows;
+    const me = this.viewer.employeeId;
+    const myTaskIds = new Set(this.db.task_assignments.filter((a) => a.employee_id === me).map((a) => a.task_id));
+    const mySheetIds = new Set(this.db.timesheets.filter((t) => t.employee_id === me).map((t) => t.id));
+    const myProjectIds = new Set([...this.db.projects.filter((p) => me && p.member_ids.includes(me)).map((p) => p.id), ...this.db.tasks.filter((t) => myTaskIds.has(t.id) && t.project_id).map((t) => t.project_id as string)]);
+    const own = (r: unknown) => (r as { employee_id: string | null }).employee_id === me;
+    const filters: Partial<Record<TableName, (r: never) => boolean>> = {
+      employees: (r: Tables["employees"]) => r.id === me,
+      tasks: (r: Tables["tasks"]) => myTaskIds.has(r.id),
+      task_assignments: own,
+      task_comments: (r: Tables["task_comments"]) => myTaskIds.has(r.task_id),
+      projects: (r: Tables["projects"]) => myProjectIds.has(r.id),
+      events: (r: Tables["events"]) => !!me && r.attendee_ids.includes(me),
+      shifts: own, time_entries: own, break_records: own, timesheets: own,
+      timesheet_approvals: (r: Tables["timesheet_approvals"]) => mySheetIds.has(r.timesheet_id),
+      documents: (r: Tables["documents"]) => r.access.includes("employee"),
+      notifications: own,
+    };
+    const f = filters[table];
+    return f ? rows.filter(f as (r: Row<T>) => boolean) : [];
   }
 
   async insert<T extends TableName>(table: T, businessId: string, row: NewRow<T>): Promise<Row<T>> {
@@ -151,6 +176,17 @@ export class DemoAdapter implements DataAdapter {
     openBreak.end_at = now;
     this.persist();
     return this.tick({ entry: active, breakRecord: openBreak });
+  }
+
+  async flagEntry(businessId: string, entryId: string, reason: string): Promise<void> {
+    const e = this.db.time_entries.find((t) => t.id === entryId);
+    if (!e) throw new Error("Time entry not found.");
+    e.flagged = true;
+    e.flag_reason = reason.slice(0, 1000);
+    const emp = this.db.employees.find((x) => x.id === e.employee_id);
+    this.db.notifications.unshift({ id: uid(), business_id: businessId, user_id: null, employee_id: null, kind: "time_flag", title: `${emp?.full_name ?? "An employee"} flagged a time entry`, body: reason.slice(0, 200), link: "/team?tab=timesheets", read: false, created_at: new Date().toISOString() });
+    this.persist();
+    return this.tick(undefined);
   }
 
   async uploadFile(_businessId: string, file: File): Promise<string> {

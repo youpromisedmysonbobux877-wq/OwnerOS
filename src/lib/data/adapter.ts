@@ -26,6 +26,8 @@ export interface DataAdapter {
     businessId: string,
     employeeId: string,
   ): Promise<ClockResult>;
+  /** Employee flags one of their own entries for correction (server function in live mode). */
+  flagEntry(businessId: string, entryId: string, reason: string): Promise<void>;
   uploadFile(businessId: string, file: File, folder: string): Promise<string>;
   fileUrl(path: string): Promise<string | null>;
 }

@@ -265,7 +265,7 @@ export function forecast(series: MonthRow[], a: ForecastAssumptions, startingCas
   };
   const start = startOfMonth(new Date());
   const rows = Array.from({ length: a.months }, (_, i) => {
-    const key = monthKey(addMonths(start, i + 1));
+    const key = monthKey(addMonths(start, i)); // current (partial) month onward
     const exp = baseExp * Math.pow(1 + a.expenseGrowthPct / 100, i + 1);
     const row: Record<string, number | string> = { key, label: monthLabel(key), expenses: exp };
     for (const [name, g] of Object.entries(scen)) {
@@ -279,7 +279,7 @@ export function forecast(series: MonthRow[], a: ForecastAssumptions, startingCas
   const withCash = rows.map((r) => {
     cash += (r.expectedRevenue as number) * (a.collectionRatePct / 100) - (r.expenses as number);
     return { ...r, expectedCash: cash };
-  });
+  }) as unknown as ({ key: string; label: string; expectedCash: number; expenses: number } & Record<string, number>)[];
   const totals = Object.fromEntries(
     Object.keys(scen).map((name) => [
       name,

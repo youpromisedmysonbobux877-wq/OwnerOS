@@ -13,6 +13,9 @@ export interface BusinessSettings {
   health_weights: { recency: number; payments: number; engagement: number; pipeline: number };
   contact_stale_days: number;
   expense_spike_pct: number;
+  pipeline_stages?: string[];
+  notification_prefs?: Record<string, boolean>;
+  break_policy_note?: string;
 }
 
 export interface Business {
