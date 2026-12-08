@@ -1,0 +1,140 @@
+"use client";
+import * as React from "react";
+import type { DataAdapter, NewRow, Row } from "./adapter";
+import type { TableName } from "../types";
+
+type Listener = () => void;
+interface Slot<T> {
+  data: T[] | null;
+  error: string | null;
+  loading: boolean;
+  promise: Promise<void> | null;
+}
+
+/**
+ * Shared client cache. Every screen reads tables through this store, so a change anywhere
+ * (e.g. clocking in, completing a task) is reflected everywhere instantly.
+ */
+export class DataStore {
+  private slots = new Map<TableName, Slot<unknown>>();
+  private listeners = new Map<TableName, Set<Listener>>();
+  constructor(public adapter: DataAdapter, public businessId: string) {}
+
+  private slot<T extends TableName>(t: T): Slot<Row<T>> {
+    let s = this.slots.get(t);
+    if (!s) {
+      s = { data: null, error: null, loading: false, promise: null };
+      this.slots.set(t, s);
+    }
+    return s as Slot<Row<T>>;
+  }
+
+  snapshot<T extends TableName>(t: T): Slot<Row<T>> {
+    return this.slot(t);
+  }
+
+  subscribe(t: TableName, fn: Listener) {
+    let set = this.listeners.get(t);
+    if (!set) this.listeners.set(t, (set = new Set()));
+    set.add(fn);
+    return () => set!.delete(fn);
+  }
+
+  private emit(t: TableName) {
+    const s = this.slots.get(t);
+    if (s) this.slots.set(t, { ...s }); // new identity for useSyncExternalStore
+    this.listeners.get(t)?.forEach((fn) => fn());
+  }
+
+  load<T extends TableName>(t: T, force = false): Promise<void> {
+    const s = this.slot(t);
+    if (s.promise && !force) return s.promise;
+    if (s.data && !force) return Promise.resolve();
+    const p = this.adapter
+      .list(t, this.businessId)
+      .then((rows) => {
+        this.slots.set(t, { data: rows, error: null, loading: false, promise: p });
+        this.emit(t);
+      })
+      .catch((e: Error) => {
+        this.slots.set(t, { data: this.slot(t).data, error: e.message, loading: false, promise: null });
+        this.emit(t);
+      });
+    this.slots.set(t, { ...s, loading: true, promise: p });
+    return p;
+  }
+
+  private setData<T extends TableName>(t: T, fn: (rows: Row<T>[]) => Row<T>[]) {
+    const s = this.slot(t);
+    this.slots.set(t, { ...s, data: fn((s.data ?? []) as Row<T>[]) });
+    this.emit(t);
+  }
+
+  async insert<T extends TableName>(t: T, row: NewRow<T>): Promise<Row<T>> {
+    const created = await this.adapter.insert(t, this.businessId, row);
+    this.setData(t, (rows) => [created, ...rows]);
+    return created;
+  }
+
+  async insertMany<T extends TableName>(t: T, rows: NewRow<T>[]): Promise<Row<T>[]> {
+    const created = await this.adapter.insertMany(t, this.businessId, rows);
+    this.setData(t, (cur) => [...created, ...cur]);
+    return created;
+  }
+
+  async update<T extends TableName>(t: T, id: string, patch: Partial<Row<T>>): Promise<Row<T>> {
+    // optimistic
+    const prev = this.slot(t).data;
+    this.setData(t, (rows) => rows.map((r) => ((r as { id: string }).id === id ? ({ ...r, ...patch } as Row<T>) : r)));
+    try {
+      const updated = await this.adapter.update(t, id, patch);
+      this.setData(t, (rows) => rows.map((r) => ((r as { id: string }).id === id ? updated : r)));
+      if (t === "time_entries") void this.load("audit_logs", true);
+      return updated;
+    } catch (e) {
+      this.slots.set(t, { ...this.slot(t), data: prev });
+      this.emit(t);
+      throw e;
+    }
+  }
+
+  async remove<T extends TableName>(t: T, id: string): Promise<void> {
+    await this.adapter.remove(t, id);
+    this.setData(t, (rows) => rows.filter((r) => (r as { id: string }).id !== id));
+    if (t === "tasks") void this.load("task_assignments", true);
+  }
+
+  refresh(...tables: TableName[]) {
+    return Promise.all(tables.map((t) => this.load(t, true)));
+  }
+}
+
+const StoreContext = React.createContext<DataStore | null>(null);
+
+export function StoreProvider({ store, children }: { store: DataStore; children: React.ReactNode }) {
+  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
+}
+
+export function useStore() {
+  const s = React.useContext(StoreContext);
+  if (!s) throw new Error("useStore must be used inside StoreProvider");
+  return s;
+}
+
+export function useTable<T extends TableName>(t: T) {
+  const store = useStore();
+  const snap = React.useSyncExternalStore(
+    (fn) => store.subscribe(t, fn),
+    () => store.snapshot(t),
+    () => store.snapshot(t),
+  );
+  React.useEffect(() => {
+    void store.load(t);
+  }, [store, t]);
+  return {
+    data: (snap.data ?? []) as Row<T>[],
+    loading: snap.data == null && !snap.error,
+    error: snap.error,
+    reload: () => store.load(t, true),
+  };
+}

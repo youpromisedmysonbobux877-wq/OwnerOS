@@ -1,26 +1,167 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
+@custom-variant dark (&:is(.dark *));
+
+/* OwnerOS design tokens. Neutral charcoal system with one restrained indigo accent.
+   Chart colors follow the validated categorical order (blue, orange, aqua, yellow, magenta). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --radius: 0.75rem;
+  --background: #f7f7f6;
+  --foreground: #161616;
+  --card: #ffffff;
+  --card-foreground: #161616;
+  --popover: #ffffff;
+  --popover-foreground: #161616;
+  --primary: #161616;
+  --primary-foreground: #fafafa;
+  --secondary: #f1f1ef;
+  --secondary-foreground: #161616;
+  --muted: #f1f1ef;
+  --muted-foreground: #6b6b6b;
+  --accent: #f1f1ef;
+  --accent-foreground: #161616;
+  --brand: #5b5bd6;
+  --brand-foreground: #ffffff;
+  --brand-soft: #eeeefc;
+  --destructive: #dc3c3d;
+  --success: #006c10;
+  --success-soft: #e6f4e8;
+  --warning: #9a6700;
+  --warning-soft: #fdf3dc;
+  --danger-soft: #fdeaea;
+  --border: rgba(11, 11, 11, 0.09);
+  --input: rgba(11, 11, 11, 0.12);
+  --ring: #5b5bd6;
+  --sidebar: #fbfbfa;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 1px rgba(0, 0, 0, 0.02);
+}
+
+.dark {
+  --background: #0b0b0b;
+  --foreground: #efefef;
+  --card: #141414;
+  --card-foreground: #efefef;
+  --popover: #171717;
+  --popover-foreground: #efefef;
+  --primary: #efefef;
+  --primary-foreground: #111111;
+  --secondary: #1f1f1f;
+  --secondary-foreground: #efefef;
+  --muted: #1c1c1c;
+  --muted-foreground: #9c9c9c;
+  --accent: #1f1f1f;
+  --accent-foreground: #efefef;
+  --brand: #8b8cf6;
+  --brand-foreground: #0b0b0b;
+  --brand-soft: #1d1d33;
+  --destructive: #eb6263;
+  --success: #53c556;
+  --success-soft: #12261a;
+  --warning: #f2b544;
+  --warning-soft: #2a2110;
+  --danger-soft: #2c1414;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: #8b8cf6;
+  --sidebar: #101010;
+  --grid: #262626;
+  --axis: #474747;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
+  --chart-8: #eb6263;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 @theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger-soft: var(--danger-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --shadow-card: var(--shadow-card);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--brand) 25%, transparent);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Recharts tidy-up */
+.recharts-cartesian-grid line { stroke: var(--grid); }
+.recharts-text { fill: var(--muted-foreground); font-size: 11px; }
+.recharts-surface:focus, .recharts-wrapper:focus, .recharts-sector:focus { outline: none; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
 }

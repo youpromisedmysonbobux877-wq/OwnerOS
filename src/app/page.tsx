@@ -1,69 +1,83 @@
-import Image from "next/image";
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, LineChart, Users, Sparkles, Clock, FolderLock, Target, ShieldCheck, Briefcase } from "lucide-react";
+import { Logo } from "@/components/app/logo";
+import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/app/theme-toggle";
+import { useSession } from "@/lib/session";
 
-export default function Home() {
+const FEATURES = [
+  { icon: LineChart, title: "Financial command center", body: "Revenue, expenses, cash, receivables, and transparent forecasts — with every estimate labeled." },
+  { icon: Sparkles, title: "OwnerOS AI", body: "An advisor that reads your authorized data, separates facts from assumptions, and never invents numbers." },
+  { icon: Users, title: "Clients & relationships", body: "CRM, pipeline, Quick Dial, and relationship health built on signals you can see and tune." },
+  { icon: Briefcase, title: "Team operations", body: "Delegate work, track progress, and give every employee a secure portal of their own." },
+  { icon: Clock, title: "Time clock & timesheets", body: "Server-timestamped clock-in, breaks, overtime rules, approvals, and a full audit trail." },
+  { icon: FolderLock, title: "Business Vault", body: "Contracts, licenses, and policies in one place, with role-based access and expiry reminders." },
+  { icon: Target, title: "Goals & growth", body: "Measurable goals that update from your real numbers, plus milestones and risk flags." },
+  { icon: ShieldCheck, title: "Secure by design", body: "Row-level security, strict business isolation, read-only financial access, server-side keys." },
+];
+
+export default function Landing() {
+  const { startDemo, status } = useSession();
+  const router = useRouter();
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="relative min-h-svh overflow-hidden">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-[radial-gradient(60%_60%_at_50%_0%,color-mix(in_oklab,var(--brand)_14%,transparent),transparent)]" />
+      <header className="relative mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+        <Logo />
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          {status === "ready" ? (
+            <Button size="sm" asChild><Link href="/dashboard">Open dashboard</Link></Button>
+          ) : (
+            <>
+              <Button size="sm" variant="ghost" asChild><Link href="/login">Sign in</Link></Button>
+              <Button size="sm" asChild><Link href="/signup">Get started</Link></Button>
+            </>
+          )}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </header>
+      <section className="relative mx-auto max-w-4xl px-6 pt-20 pb-16 text-center sm:pt-28">
+        <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border bg-card/70 px-3 py-1 text-xs text-muted-foreground shadow-xs backdrop-blur">
+          <span className="size-1.5 rounded-full bg-brand" /> The operating system for business owners
         </div>
-      </main>
+        <h1 className="text-balance text-4xl font-semibold tracking-[-0.04em] sm:text-6xl">Run your entire business from one calm, intelligent dashboard.</h1>
+        <p className="mx-auto mt-5 max-w-2xl text-pretty text-[15px] text-muted-foreground sm:text-lg">
+          Finances, clients, employees, hours, projects, documents, and goals — connected, and explained by an AI advisor that knows the difference between your data and a guess.
+        </p>
+        <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <Button size="lg" asChild>
+            <Link href="/signup">Create your workspace <ArrowRight className="size-4" /></Link>
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            onClick={() => {
+              startDemo("owner");
+              router.push("/dashboard");
+            }}
+          >
+            Explore the demo
+          </Button>
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">The demo uses a fictional company. Nothing you do there touches real data.</p>
+      </section>
+      <section className="relative mx-auto max-w-6xl px-6 pb-24">
+        <div className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          {FEATURES.map((f) => (
+            <div key={f.title} className="bg-card p-6 transition-colors hover:bg-muted/40">
+              <f.icon className="size-5 text-brand" />
+              <h3 className="mt-4 text-sm font-semibold">{f.title}</h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{f.body}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t pt-8 text-xs text-muted-foreground sm:flex-row">
+          <Logo className="opacity-80" />
+          <span>OwnerOS never initiates payments or sends email without your explicit approval.</span>
+        </div>
+      </section>
     </div>
   );
 }

@@ -1,0 +1,588 @@
+// Core OwnerOS entity types. These mirror the Postgres schema in supabase/migrations.
+
+export type Role = "owner" | "manager" | "employee";
+export type DataSource = "manual" | "import" | "connected" | "demo" | "estimate";
+
+export interface BusinessSettings {
+  overtime_weekly_threshold: number; // hours per week before overtime
+  overtime_daily_threshold: number | null;
+  overtime_multiplier: number;
+  paid_break_minutes: number; // breaks up to this length are paid
+  auto_deduct_unpaid_breaks: boolean;
+  forgot_clock_out_hours: number; // alert after this many hours active
+  health_weights: { recency: number; payments: number; engagement: number; pipeline: number };
+  contact_stale_days: number;
+  expense_spike_pct: number;
+}
+
+export interface Business {
+  id: string;
+  owner_id: string;
+  name: string;
+  logo_url: string | null;
+  industry: string | null;
+  website: string | null;
+  description: string | null;
+  location: string | null;
+  employee_count: number | null;
+  size: string | null;
+  revenue_model: string | null;
+  currency: string;
+  goals_summary: string | null;
+  brand_color: string | null;
+  settings: BusinessSettings;
+  created_at: string;
+}
+
+export interface Membership {
+  id: string;
+  business_id: string;
+  user_id: string;
+  role: Role;
+  employee_id: string | null;
+  created_at: string;
+}
+
+export interface Profile {
+  id: string;
+  full_name: string;
+  email: string;
+  avatar_url: string | null;
+  phone: string | null;
+  preferences: {
+    theme?: "light" | "dark" | "system";
+    notifications?: Record<string, boolean>;
+    dashboard_layout?: string[];
+    hidden_widgets?: string[];
+  };
+}
+
+export interface BusinessLocation {
+  id: string;
+  business_id: string;
+  name: string;
+  address: string | null;
+  is_primary: boolean;
+  created_at: string;
+}
+
+export interface Product {
+  id: string;
+  business_id: string;
+  name: string;
+  kind: "product" | "service" | "subscription";
+  price: number | null;
+  description: string | null;
+  active: boolean;
+  created_at: string;
+}
+
+export interface RevenueStream {
+  id: string;
+  business_id: string;
+  name: string;
+  model: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface Vendor {
+  id: string;
+  business_id: string;
+  name: string;
+  category: string | null;
+  email: string | null;
+  phone: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface Employee {
+  id: string;
+  business_id: string;
+  user_id: string | null;
+  full_name: string;
+  avatar_url: string | null;
+  title: string | null;
+  department: string | null;
+  email: string | null;
+  phone: string | null;
+  status: "active" | "on_leave" | "inactive";
+  start_date: string | null;
+  manager_id: string | null;
+  role: Role;
+  hourly_rate: number | null;
+  weekly_hours_target: number | null;
+  created_at: string;
+}
+
+export type ClientStatus = "lead" | "prospect" | "active" | "inactive" | "former";
+
+export interface Client {
+  id: string;
+  business_id: string;
+  name: string;
+  company: string | null;
+  email: string | null;
+  phone: string | null;
+  website: string | null;
+  category: string | null;
+  status: ClientStatus;
+  tags: string[];
+  notes: string | null;
+  preferences: string | null;
+  last_interaction_at: string | null;
+  next_follow_up: string | null;
+  important: boolean;
+  created_at: string;
+}
+
+export interface ClientInteraction {
+  id: string;
+  business_id: string;
+  client_id: string;
+  kind: "email" | "call" | "meeting" | "note";
+  summary: string;
+  occurred_at: string;
+  created_at: string;
+}
+
+export const DEAL_STAGES = [
+  "New Lead",
+  "Contacted",
+  "Meeting Scheduled",
+  "Proposal Sent",
+  "Negotiation",
+  "Active Client",
+  "Completed",
+  "Lost Opportunity",
+] as const;
+export type DealStage = (typeof DEAL_STAGES)[number];
+
+export interface Deal {
+  id: string;
+  business_id: string;
+  client_id: string | null;
+  title: string;
+  value: number;
+  stage: string;
+  expected_close: string | null;
+  next_action: string | null;
+  position: number;
+  created_at: string;
+}
+
+export interface Contact {
+  id: string;
+  business_id: string;
+  name: string;
+  company: string | null;
+  phone: string | null;
+  email: string | null;
+  category: "Client" | "Partner" | "Supplier" | "Investor" | "Employee" | "Advisor" | "Other";
+  avatar_url: string | null;
+  notes: string | null;
+  pinned: boolean;
+  position: number;
+  client_id: string | null;
+  created_at: string;
+}
+
+export interface InvoiceItem {
+  description: string;
+  quantity: number;
+  unit_price: number;
+  product_id?: string | null;
+}
+
+export type InvoiceStatus = "draft" | "sent" | "paid" | "partial" | "void";
+
+export interface Invoice {
+  id: string;
+  business_id: string;
+  client_id: string | null;
+  project_id: string | null;
+  number: string;
+  issue_date: string;
+  due_date: string;
+  status: InvoiceStatus;
+  items: InvoiceItem[];
+  tax_rate: number;
+  total: number;
+  amount_paid: number;
+  notes: string | null;
+  source: DataSource;
+  created_at: string;
+}
+
+export interface Payment {
+  id: string;
+  business_id: string;
+  invoice_id: string;
+  amount: number;
+  paid_at: string;
+  method: string | null;
+  created_at: string;
+}
+
+export interface Expense {
+  id: string;
+  business_id: string;
+  date: string;
+  vendor: string | null;
+  category: string;
+  amount: number;
+  description: string | null;
+  recurring: boolean;
+  recurrence: "monthly" | "quarterly" | "yearly" | null;
+  receipt_path: string | null;
+  source: DataSource;
+  created_at: string;
+}
+
+/** Aggregated or imported figures: cash balances, payables, historical totals. */
+export interface FinancialRecord {
+  id: string;
+  business_id: string;
+  period: string; // first day of month, yyyy-MM-dd
+  kind: "revenue" | "expense" | "cash_balance" | "accounts_payable";
+  amount: number;
+  category: string | null;
+  source: DataSource;
+  created_at: string;
+}
+
+export interface Project {
+  id: string;
+  business_id: string;
+  client_id: string | null;
+  name: string;
+  description: string | null;
+  status: "planning" | "active" | "on_hold" | "completed";
+  start_date: string | null;
+  due_date: string | null;
+  budget: number | null;
+  member_ids: string[];
+  created_at: string;
+}
+
+export const TASK_STATUSES = ["not_started", "assigned", "in_progress", "under_review", "completed"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+export type DisplayTaskStatus = TaskStatus | "overdue";
+export type Priority = "low" | "medium" | "high" | "urgent";
+
+export interface Task {
+  id: string;
+  business_id: string;
+  project_id: string | null;
+  client_id: string | null;
+  title: string;
+  description: string | null;
+  priority: Priority;
+  status: TaskStatus;
+  start_date: string | null;
+  due_date: string | null;
+  estimated_hours: number | null;
+  notes: string | null;
+  attachments: string[];
+  recurring: "daily" | "weekly" | "monthly" | null;
+  position: number;
+  created_by: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface TaskAssignment {
+  id: string;
+  business_id: string;
+  task_id: string;
+  employee_id: string;
+  created_at: string;
+}
+
+export interface TaskComment {
+  id: string;
+  business_id: string;
+  task_id: string;
+  author_name: string;
+  kind: "comment" | "feedback" | "revision_request" | "submission";
+  body: string;
+  created_at: string;
+}
+
+export interface CalendarEvent {
+  id: string;
+  business_id: string;
+  title: string;
+  start_at: string;
+  end_at: string;
+  client_id: string | null;
+  location: string | null;
+  notes: string | null;
+  attendee_ids: string[];
+  source: DataSource;
+  created_at: string;
+}
+
+export interface Shift {
+  id: string;
+  business_id: string;
+  employee_id: string;
+  start_at: string;
+  end_at: string;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface TimeEntry {
+  id: string;
+  business_id: string;
+  employee_id: string;
+  project_id: string | null;
+  clock_in: string;
+  clock_out: string | null;
+  notes: string | null;
+  edited: boolean;
+  edit_reason: string | null;
+  flagged: boolean;
+  flag_reason: string | null;
+  created_at: string;
+}
+
+export interface BreakRecord {
+  id: string;
+  business_id: string;
+  time_entry_id: string;
+  employee_id: string;
+  start_at: string;
+  end_at: string | null;
+  paid: boolean;
+  created_at: string;
+}
+
+export interface Timesheet {
+  id: string;
+  business_id: string;
+  employee_id: string;
+  period_start: string;
+  period_end: string;
+  status: "open" | "submitted" | "approved" | "changes_requested";
+  submitted_at: string | null;
+  total_hours: number | null;
+  created_at: string;
+}
+
+export interface TimesheetApproval {
+  id: string;
+  business_id: string;
+  timesheet_id: string;
+  actor_name: string;
+  action: "submitted" | "approved" | "changes_requested" | "reopened";
+  comment: string | null;
+  created_at: string;
+}
+
+export interface Goal {
+  id: string;
+  business_id: string;
+  title: string;
+  description: string | null;
+  metric: "monthly_revenue" | "profit_margin" | "active_clients" | "employees" | "manual";
+  target_value: number;
+  current_value: number;
+  unit: string | null;
+  start_date: string;
+  target_date: string;
+  priority: Priority;
+  owner_employee_id: string | null;
+  project_ids: string[];
+  status: "active" | "completed" | "paused";
+  history: { date: string; value: number }[];
+  created_at: string;
+}
+
+export interface Milestone {
+  id: string;
+  business_id: string;
+  goal_id: string;
+  title: string;
+  due_date: string | null;
+  done: boolean;
+  created_at: string;
+}
+
+export const DOC_CATEGORIES = [
+  "Contracts",
+  "Invoices",
+  "Receipts",
+  "Tax documents",
+  "Licenses and permits",
+  "Business plans",
+  "Proposals",
+  "Employee documents",
+  "Vendor agreements",
+  "Insurance documents",
+  "Marketing materials",
+  "Other",
+] as const;
+
+export interface DocumentRecord {
+  id: string;
+  business_id: string;
+  name: string;
+  folder: string | null;
+  category: string;
+  tags: string[];
+  notes: string | null;
+  storage_path: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
+  expires_at: string | null;
+  client_id: string | null;
+  project_id: string | null;
+  access: Role[];
+  extracted_text: string | null;
+  summary: string | null;
+  uploaded_by: string | null;
+  created_at: string;
+}
+
+export interface Notification {
+  id: string;
+  business_id: string;
+  user_id: string | null; // null = all owners/managers
+  employee_id: string | null; // targeted employee
+  kind: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  read: boolean;
+  created_at: string;
+}
+
+export interface Integration {
+  id: string;
+  business_id: string;
+  provider: string;
+  status: "connected" | "disconnected" | "error" | "pending";
+  account_label: string | null;
+  scopes: string[];
+  last_synced_at: string | null;
+  created_at: string;
+}
+
+export interface Email {
+  id: string;
+  business_id: string;
+  provider: string;
+  thread_id: string | null;
+  from_name: string;
+  from_email: string;
+  subject: string;
+  snippet: string;
+  body: string | null;
+  received_at: string;
+  unread: boolean;
+  category: "client" | "financial" | "opportunity" | "internal" | "other";
+  action_required: boolean;
+  important: boolean;
+  client_id: string | null;
+  source: DataSource;
+  created_at: string;
+}
+
+export interface AiConversation {
+  id: string;
+  business_id: string;
+  user_id: string;
+  title: string;
+  created_at: string;
+}
+
+export interface AiMessage {
+  id: string;
+  business_id: string;
+  conversation_id: string;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+}
+
+export interface AiRecommendation {
+  id: string;
+  business_id: string;
+  key: string | null; // stable id of a rule-based insight, so dismiss/complete persists
+  title: string;
+  body: string;
+  category: string;
+  status: "open" | "saved" | "done" | "dismissed";
+  link: string | null;
+  source: "ai" | "rules";
+  created_at: string;
+}
+
+export interface Competitor {
+  id: string;
+  business_id: string;
+  name: string;
+  website: string | null;
+  products: string | null;
+  pricing: string | null;
+  positioning: string | null;
+  marketing: string | null;
+  notes: string | null;
+  sources: { title: string; url: string; accessed: string }[];
+  researched_at: string | null;
+  created_at: string;
+}
+
+export interface AuditLog {
+  id: string;
+  business_id: string;
+  actor_name: string;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  reason: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface Tables {
+  locations: BusinessLocation;
+  products: Product;
+  revenue_streams: RevenueStream;
+  vendors: Vendor;
+  employees: Employee;
+  clients: Client;
+  client_interactions: ClientInteraction;
+  deals: Deal;
+  contacts: Contact;
+  invoices: Invoice;
+  payments: Payment;
+  expenses: Expense;
+  financial_records: FinancialRecord;
+  projects: Project;
+  tasks: Task;
+  task_assignments: TaskAssignment;
+  task_comments: TaskComment;
+  events: CalendarEvent;
+  shifts: Shift;
+  time_entries: TimeEntry;
+  break_records: BreakRecord;
+  timesheets: Timesheet;
+  timesheet_approvals: TimesheetApproval;
+  goals: Goal;
+  milestones: Milestone;
+  documents: DocumentRecord;
+  notifications: Notification;
+  integrations: Integration;
+  emails: Email;
+  ai_conversations: AiConversation;
+  ai_messages: AiMessage;
+  ai_recommendations: AiRecommendation;
+  competitors: Competitor;
+  audit_logs: AuditLog;
+}
+export type TableName = keyof Tables;
