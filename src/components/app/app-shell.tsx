@@ -21,14 +21,12 @@ import { QuickActionsProvider, QuickCreateButton } from "@/components/forms/quic
 
 function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
-  let lastGroup: string | undefined;
   return (
     <nav className="flex flex-col gap-0.5">
-      {items.map((item) => {
+      {items.map((item, idx) => {
         const active = item.href === "/portal" ? pathname === "/portal" : pathname === item.href || pathname.startsWith(item.href + "/");
         const Icon = item.icon;
-        const showGroup = !collapsed && item.group && item.group !== lastGroup;
-        lastGroup = item.group;
+        const showGroup = !collapsed && item.group && item.group !== items[idx - 1]?.group;
         const link = (
           <Link
             href={item.href}

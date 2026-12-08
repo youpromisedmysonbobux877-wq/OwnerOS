@@ -140,7 +140,7 @@ function CompetitorForm({ open, onOpenChange, c }: { open: boolean; onOpenChange
 
 function Competitors() {
   const store = useStore();
-  const { mode, accessToken } = useSession();
+  const { mode, accessToken, business } = useSession();
   const { data } = useTable("competitors");
   const [form, setForm] = React.useState<{ open: boolean; c?: Competitor | null }>({ open: false });
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -149,7 +149,7 @@ function Competitors() {
     setBusy(c.id);
     try {
       const token = await accessToken();
-      const res = await fetch("/api/ai/research", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ competitorId: c.id }) });
+      const res = await fetch("/api/ai/research", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ competitorId: c.id, businessId: business?.id }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? "Research failed.");
       await store.refresh("competitors");

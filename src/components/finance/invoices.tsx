@@ -234,6 +234,6 @@ export function InvoicesPanel() {
 
 function useRecentPaid() {
   const payments = useTable("payments").data;
-  const since = Date.now() - 30 * 86400000;
+  const [since] = React.useState(() => Date.now() - 30 * 86400000);
   return payments.filter((p) => parseISO(p.paid_at).getTime() >= since).reduce((s, p) => s + p.amount, 0);
 }

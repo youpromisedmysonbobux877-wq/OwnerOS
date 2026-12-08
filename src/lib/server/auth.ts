@@ -38,6 +38,7 @@ export interface AuthContext { userId: string; email: string | null; token: stri
 export async function requireMember(req: Request, businessId: string | null | undefined, roles: Role[] = ["owner", "manager", "employee"]): Promise<AuthContext> {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) throw new HttpError(401, "Sign in required.");
+  businessId = businessId || req.headers.get("x-business-id");
   if (!businessId || !/^[0-9a-f-]{36}$/i.test(businessId)) throw new HttpError(400, "Missing business.");
   const sb = userClient(token);
   const { data: u, error } = await sb.auth.getUser(token);

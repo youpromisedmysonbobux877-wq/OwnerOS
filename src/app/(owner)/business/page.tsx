@@ -115,7 +115,14 @@ function BusinessInner() {
   const params = useSearchParams();
   const router = useRouter();
   const tab = params.get("tab") ?? "profile";
-  const { business } = useSession();
+  const { business, store } = useSession();
+  React.useEffect(() => {
+    const ok = params.get("connected"), err = params.get("error");
+    if (!ok && !err) return;
+    if (ok) { toast.success("Account connected. Data will appear as it syncs."); void store?.refresh("integrations"); }
+    if (err) toast.error(err.slice(0, 200));
+    router.replace("/business?tab=connections", { scroll: false });
+  }, [params, router, store]);
   return (
     <>
       <PageHeader title="My Business" description={`Everything about ${business?.name ?? "your business"} in one place: details, offerings, vendors, and the apps it runs on.`} />

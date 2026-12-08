@@ -14,7 +14,7 @@ import { formatDistanceToNow } from "date-fns";
 const MONO: Record<string, string> = { quickbooks: "QB", xero: "X", stripe: "S", plaid: "P", gmail: "G", outlook: "O", google_calendar: "GC", microsoft_calendar: "MC", hubspot: "H" };
 
 export function Connections({ categories }: { categories?: IntegrationDef["category"][] }) {
-  const { mode, accessToken, role } = useSession();
+  const { mode, accessToken, role, business } = useSession();
   const store = useStore();
   const { data: rows } = useTable("integrations");
   const [info, setInfo] = React.useState<IntegrationDef | null>(null);
@@ -28,7 +28,7 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
     setBusy(d.id);
     try {
       const token = await accessToken();
-      const res = await fetch(`/api/integrations/${d.id}/connect`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`/api/integrations/${d.id}/connect`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "X-Business-Id": business?.id ?? "" } });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body.url) { window.location.href = body.url; return; }
       if (body.missing?.length) { setInfo(d); toast.error(`${d.name} isn't configured on the server yet.`); }
@@ -43,7 +43,7 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
     if (!row) return;
     if (mode === "live") {
       const token = await accessToken();
-      const res = await fetch(`/api/integrations/${d.id}/disconnect`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`/api/integrations/${d.id}/disconnect`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "X-Business-Id": business?.id ?? "" } });
       if (!res.ok) return void toast.error("Couldn't disconnect. Try again.");
       await store.refresh("integrations");
     } else {

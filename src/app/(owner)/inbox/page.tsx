@@ -64,7 +64,7 @@ function Detail({ e }: { e: Email }) {
       setDrafting(true);
       try {
         const token = await accessToken();
-        const res = await fetch("/api/ai/draft", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ emailId: e.id }) });
+        const res = await fetch("/api/ai/draft", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ emailId: e.id, businessId: business?.id }) });
         const body = await res.json().catch(() => ({}));
         if (res.ok && body.draft) { setDraft(body.draft); return; }
       } catch { /* fall back to a template draft */ } finally { setDrafting(false); }
@@ -73,7 +73,7 @@ function Detail({ e }: { e: Email }) {
   };
   const saveToMailbox = async () => {
     const token = await accessToken();
-    const res = await fetch("/api/integrations/mail/draft", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ emailId: e.id, body: draft }) });
+    const res = await fetch("/api/integrations/mail/draft", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ emailId: e.id, body: draft, businessId: business?.id }) });
     if (res.ok) toast.success("Saved as a draft in your mailbox. Review and send it from there.");
     else toast.error("Couldn't save the draft. Check your email connection in My Business.");
   };
