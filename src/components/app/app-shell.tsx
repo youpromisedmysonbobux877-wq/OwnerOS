@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useSession } from "@/lib/session";
 import { OWNER_NAV, EMPLOYEE_NAV, type NavItem } from "./nav";
 import { Logo, LogoMark } from "./logo";
+import { BrandHomeLink } from "./brand-home-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -199,7 +200,9 @@ export function AppShell({ children, variant }: { children: React.ReactNode; var
   const sidebar = (isMobile: boolean) => (
     <div className="flex h-full flex-col">
       <div className={cn("flex h-14 items-center px-3", collapsed && !isMobile ? "justify-center" : "justify-between")}>
-        <Link href={variant === "employee" ? "/portal" : "/dashboard"}>{collapsed && !isMobile ? <LogoMark /> : <Logo />}</Link>
+        <BrandHomeLink href={variant === "employee" ? "/portal" : "/dashboard"} onNavigate={() => setMobileOpen(false)} aria-label="OwnerOS home">
+          {collapsed && !isMobile ? <LogoMark /> : <Logo />}
+        </BrandHomeLink>
       </div>
       <div className="px-2.5 pb-2">
         <BusinessSwitcher collapsed={collapsed && !isMobile} />
@@ -251,7 +254,7 @@ export function AppShell({ children, variant }: { children: React.ReactNode; var
               <NotificationsBell />
               <ProfileMenu />
             </header>
-            <main className="mx-auto w-full max-w-[1400px] min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <main data-brand-scroll-target className="mx-auto w-full max-w-[1400px] min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
               <div key={pathname} className="animate-page-in">
                 {children}
               </div>

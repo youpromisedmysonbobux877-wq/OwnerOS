@@ -1,61 +1,54 @@
-import { streamText, convertToModelMessages, tool, isStepCount, createUIMessageStreamResponse, toUIMessageStream, type UIMessage } from "ai";
-import { z } from "zod";
+import { streamText, convertToModelMessages, isStepCount, createUIMessageStreamResponse, toUIMessageStream, type UIMessage } from "ai";
 import { requireMember, errorResponse, json, rateLimit } from "@/lib/server/auth";
-import { loadSnapshot } from "@/lib/server/snapshot-loader";
-import { AI_MODEL, aiConfigured, systemPrompt } from "@/lib/ai/prompt";
+import { buildAssistant } from "@/lib/server/assistant";
+import { describeProviderError, enforceLimit, loadPreferences, markInvalid, recordUsage, resolveModel } from "@/lib/server/ai-providers";
+import { appOrigin } from "@/lib/server/oauth";
 
 export const maxDuration = 60;
 
-const SECTIONS = ["finance", "clients", "pipeline", "tasks", "team", "goals", "documents", "inbox", "alerts"] as const;
-
+/**
+ * OwnerOS AI chat. With no provider chosen it behaves exactly as before (OwnerOS AI via the AI Gateway).
+ * With a connected provider (ChatGPT, Claude, Grok), the same tools and rules apply, limited to the data areas the person shares.
+ */
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as { messages?: UIMessage[]; businessId?: string };
+    const body = (await req.json()) as { messages?: UIMessage[]; businessId?: string; provider?: string; model?: string };
     const ctx = await requireMember(req, body.businessId, ["owner", "manager"]);
-    if (!aiConfigured()) return json({ error: "The AI model isn't configured on the server yet.", fallback: true }, 503);
+    const resolved = await resolveModel(ctx, { provider: body.provider, model: body.model, task: "chat" }).catch((e) => {
+      // Keep the original contract: an unconfigured OwnerOS AI returns 503 + fallback so the page answers from rules.
+      if (e?.status === 503) return null;
+      throw e;
+    });
+    if (!resolved) return json({ error: "The AI model isn't configured on the server yet.", fallback: true }, 503);
     rateLimit(`chat:${ctx.userId}`, 20, 60_000);
+    if (resolved.external) rateLimit(`chat:${ctx.userId}:${resolved.choice}`, 30, 60_000);
     const messages = (body.messages ?? []).slice(-30);
     if (!messages.length) return json({ error: "No message." }, 400);
+    await enforceLimit(ctx, resolved);
 
-    const { snapshot, tables } = await loadSnapshot(ctx.sb, ctx.business, ctx.role);
+    const prefs = resolved.external ? await loadPreferences(ctx).catch(() => null) : null;
+    const { tools, instructions } = await buildAssistant(ctx, resolved.choice, { shared: prefs?.shared_data, origin: appOrigin(req) });
 
     const result = streamText({
-      model: AI_MODEL,
-      instructions: systemPrompt(ctx.business.name, ctx.role, snapshot.today),
+      model: resolved.model,
+      instructions,
       messages: await convertToModelMessages(messages),
       stopWhen: isStepCount(6),
-      tools: {
-        get_business_data: tool({
-          description: "Read current data for one area of the business. Returns only what this user is allowed to see.",
-          inputSchema: z.object({ section: z.enum(SECTIONS) }),
-          execute: async ({ section }) => snapshot[section],
-        }),
-        search_documents: tool({
-          description: "Search the Business Vault by name, tags, and extracted text. Returns matching excerpts.",
-          inputSchema: z.object({ query: z.string().min(2).max(100) }),
-          execute: async ({ query }) => {
-            const q = query.toLowerCase();
-            return tables.documents
-              .filter((d) => [d.name, d.notes, d.extracted_text, ...(d.tags ?? [])].some((x) => x?.toLowerCase().includes(q)))
-              .slice(0, 5)
-              .map((d) => ({ name: d.name, category: d.category, expires_at: d.expires_at, excerpt: (d.extracted_text ?? d.notes ?? "").slice(0, 1200) }));
-          },
-        }),
-        propose_tasks: tool({
-          description: "Propose tasks or follow-ups for the person to review. Nothing is created until they confirm in the app.",
-          inputSchema: z.object({
-            tasks: z.array(z.object({
-              title: z.string().max(140),
-              description: z.string().max(600).optional(),
-              due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-              priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
-            })).min(1).max(6),
-          }),
-          execute: async ({ tasks }) => ({ status: "proposed — awaiting the user's confirmation; nothing has been created", tasks }),
-        }),
+      tools,
+      onError: async ({ error }) => {
+        const d = describeProviderError(error, resolved.choice);
+        if (d.invalidKey) await markInvalid(ctx, resolved, d.message);
+        await recordUsage(ctx, resolved, "chat", {}, "error", d.message);
       },
     });
-    return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });
+    void Promise.resolve(result.totalUsage).then((u) => recordUsage(ctx, resolved, "chat", u), () => undefined);
+    return createUIMessageStreamResponse({
+      stream: toUIMessageStream({
+        stream: result.stream,
+        messageMetadata: ({ part }) => (part.type === "start" ? { provider: resolved.choice, model: resolved.modelId } : undefined),
+        onError: (error) => describeProviderError(error, resolved.choice).message,
+      }),
+    });
   } catch (e) {
     return errorResponse(e);
   }

@@ -1,5 +1,5 @@
 import { requireMember, errorResponse, json, rateLimit, HttpError } from "@/lib/server/auth";
-import { getAccessToken } from "@/lib/server/oauth";
+import { getAccessToken, getAccessTokenFor } from "@/lib/server/oauth";
 
 const clean = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
 
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     const subject = clean(email.subject?.startsWith("Re:") ? email.subject : `Re: ${email.subject ?? ""}`);
 
     if (email.provider === "gmail") {
-      const token = await getAccessToken(ctx.businessId, "gmail");
+      const token = email.integration_id ? await getAccessTokenFor(email.integration_id) : await getAccessToken(ctx.businessId, "gmail");
       const mime = [`To: ${clean(email.from_email)}`, `Subject: ${subject}`, "Content-Type: text/plain; charset=UTF-8", "", text].join("\r\n");
       const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
         method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       if (!res.ok) throw new HttpError(502, "Gmail didn't accept the draft.");
     } else if (email.provider === "outlook") {
       if (!email.external_id) throw new HttpError(400, "This message can't be replied to from OwnerOS.");
-      const token = await getAccessToken(ctx.businessId, "outlook");
+      const token = email.integration_id ? await getAccessTokenFor(email.integration_id) : await getAccessToken(ctx.businessId, "outlook");
       const res = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(email.external_id)}/createReply`, {
         method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ comment: text }),

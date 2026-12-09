@@ -7,6 +7,7 @@ const ORDER: Partial<Record<TableName, string>> = {
   emails: "received_at",
   time_entries: "clock_in",
   ai_messages: "created_at",
+  integration_sync_runs: "started_at",
 };
 
 export class SupabaseAdapter implements DataAdapter {

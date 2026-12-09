@@ -13,11 +13,12 @@ With no environment variables it runs in **demo mode**: a fictional agency ("Hal
 
 ## Go live
 
-1. Create a Supabase project. Run `supabase/migrations/0001_schema.sql` then `0002_security.sql` (SQL editor or `supabase db push`).
+1. Create a Supabase project. Run `supabase/migrations/0001_schema.sql`, `0002_security.sql`, then `0003_ai_providers_and_connectors.sql` (SQL editor or `supabase db push`).
 2. Copy `.env.example` to `.env.local` and fill in the Supabase values, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY` and `APP_URL`.
 3. In Supabase Auth, add `{APP_URL}/update-password` as a redirect URL (password resets and invites).
 4. Deploy (Vercel works out of the box). Set the same variables there.
 5. Optional: add `AI_GATEWAY_API_KEY` for OwnerOS AI, and the credentials for each integration you want. Until then, the AI uses built-in rules over your own data and says so.
+6. Optional: set `CRON_SECRET` so the daily background sync (`vercel.json`) can run.
 
 ## What's inside
 
@@ -42,17 +43,42 @@ With no environment variables it runs in **demo mode**: a fictional agency ("Hal
 
 ## Integrations
 
-| Integration | Access | Credentials |
-|---|---|---|
-| QuickBooks Online | read-only accounting | `QUICKBOOKS_CLIENT_ID`, `QUICKBOOKS_CLIENT_SECRET`, `QUICKBOOKS_ENVIRONMENT` |
-| Xero | read-only accounting | `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET` |
-| Stripe | read-only (Connect) | `STRIPE_CONNECT_CLIENT_ID`, `STRIPE_SECRET_KEY` |
-| Plaid | balances and transactions, no transfers | `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV` (Plaid Link widget still to be added) |
-| Gmail / Google Calendar | read mail, create drafts; calendar events | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
-| Outlook / Microsoft Calendar | read mail, create drafts; calendar events | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` |
-| HubSpot | read-only CRM | `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET` |
+Everything lives on the **Integrations** page (owners and managers). Each card says whether it is available, connect-only or planned; nothing is shown as connected unless the provider confirmed it.
 
-Register `{APP_URL}/api/integrations/{id}/callback` as the redirect URL with each provider. Connecting stores tokens and marks the integration connected; background data sync jobs per provider are the next step.
+### AI providers (ChatGPT, Claude, Grok)
+
+Each owner or manager connects their own API key in Integrations or Settings → AI providers. None of these providers offers a sign-in that grants API access to third-party apps, and consumer subscriptions (ChatGPT Plus, Claude Pro, SuperGrok) don't include the API, so the key is billed by the provider to the person's own API account. The key is checked against the provider, encrypted with `TOKEN_ENCRYPTION_KEY`, stored in a table no browser can read, and only ever used from the server. People choose a default AI, an AI per task, a model, a monthly spending limit and which business areas may be shared. The OwnerOS AI page has a provider selector and a side-by-side compare mode. Employees never get AI access through a connected provider.
+
+### Business connectors
+
+| Integration | Status | Access | Credentials |
+|---|---|---|---|
+| Gmail | syncs | read mail (incremental), create drafts | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Google Calendar | syncs | events; creates events only after confirmation | same |
+| Google Drive | syncs | read-only files (`drive.readonly` is a restricted scope: Google verification needed for public use) | same |
+| Google Docs | syncs | read docs; creates a doc only after confirmation | same |
+| Google Sheets | syncs | read sheets; appends rows only after confirmation | same |
+| Outlook / Microsoft Calendar | syncs | mail (delta), events | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` |
+| OneDrive | syncs | read-only files | same |
+| Excel | syncs | read workbooks; appends rows only after confirmation | same |
+| Microsoft Teams | syncs | read chats (`Chat.Read` needs admin consent in most tenants) | same |
+| QuickBooks, Xero, Stripe, HubSpot | connect only | tokens stored; data sync not built yet | see `.env.example` |
+| Plaid | planned | Plaid Link widget still to be added | `PLAID_*` |
+| Slack, Dropbox, Zoom | planned | listed, not connectable | — |
+
+Register `{APP_URL}/api/integrations/{id}/callback` as a redirect URL with Google and Microsoft for every id you enable (e.g. `gmail`, `google_drive`, `google_docs`, `google_sheets`, `google_calendar`, `outlook`, `microsoft_calendar`, `onedrive`, `excel`, `teams`), and with the other providers as before.
+
+Sync runs on connect, on demand ("Sync now"), when the Integrations page or the AI needs fresh data, daily via cron, and on provider webhooks (Microsoft Graph subscriptions and Google Calendar/Drive channels, HTTPS only; set `INTEGRATION_WEBHOOKS=off` to disable). Syncs are incremental (Gmail history, Calendar sync tokens, Drive changes, Graph delta), deduplicated, retried on rate limits, recorded in a history, and one failing account never affects the others. Expired or revoked access shows "Reconnect".
+
+Several accounts per service are supported. Synced content is visible to the owner and to the person who connected the account; managers see it only if it's shared. Per account, AI access can be switched off.
+
+## Tests
+
+```bash
+npm test                      # unit tests (crypto, connectors, sync, provider errors)
+# database permissions (needs Postgres): apply supabase/tests/supabase_stub.sql + migrations, then
+psql -v ON_ERROR_STOP=1 -f supabase/tests/integrations_rls.sql
+```
 
 ## Stack
 
