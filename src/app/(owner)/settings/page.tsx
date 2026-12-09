@@ -16,6 +16,7 @@ import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { SimpleSelect } from "@/components/forms/form-utils";
 import { useQuickActions } from "@/components/forms/quick-actions";
 import { Connections } from "@/components/integrations/connections";
+import { AiProviders } from "@/components/integrations/ai-providers";
 import { PoliciesPanel } from "@/components/team/ops";
 import { useStore, useTable } from "@/lib/data/store";
 import { useSession } from "@/lib/session";
@@ -224,7 +225,7 @@ function Inner() {
   const router = useRouter();
   const { role } = useSession();
   const owner = role === "owner";
-  const tabs: [string, string][] = [["profile", "Profile"], ...(owner ? ([["business", "Business"]] as [string, string][]) : []), ["team", "Team & permissions"], ["notifications", "Notifications"], ["time", "Time policies"], ...(owner ? ([["connections", "Connections"]] as [string, string][]) : []), ["data", "Data"], ["security", "Security"], ...(owner ? ([["plan", "Plan"]] as [string, string][]) : [])];
+  const tabs: [string, string][] = [["profile", "Profile"], ...(owner ? ([["business", "Business"]] as [string, string][]) : []), ["team", "Team & permissions"], ["notifications", "Notifications"], ["time", "Time policies"], ...(owner ? ([["connections", "Connections"]] as [string, string][]) : []), ["ai", "AI providers"], ["data", "Data"], ["security", "Security"], ...(owner ? ([["plan", "Plan"]] as [string, string][]) : [])];
   const tab = params.get("tab") ?? "profile";
   return (
     <>
@@ -237,6 +238,7 @@ function Inner() {
         <TabsContent value="notifications"><NotificationsTab /></TabsContent>
         <TabsContent value="time"><PoliciesPanel /></TabsContent>
         {owner && <TabsContent value="connections"><Connections /></TabsContent>}
+        <TabsContent value="ai"><AiProviders /></TabsContent>
         <TabsContent value="data"><DataTab /></TabsContent>
         <TabsContent value="security"><SecurityTab /></TabsContent>
         {owner && <TabsContent value="plan"><PlanTab /></TabsContent>}

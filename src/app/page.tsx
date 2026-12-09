@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, LineChart, Users, Sparkles, Clock, FolderLock, Target, ShieldCheck, Briefcase } from "lucide-react";
 import { Logo } from "@/components/app/logo";
+import { BrandHomeLink } from "@/components/app/brand-home-link";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { useSession } from "@/lib/session";
@@ -30,7 +31,7 @@ export default function Landing() {
         className="pointer-events-none absolute inset-x-0 top-[120px] h-[620px] opacity-60 [mask-image:radial-gradient(60%_70%_at_50%_30%,black,transparent_75%)] [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:56px_56px]"
       />
       <header className="relative z-10 mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-        <Logo />
+        <BrandHomeLink href="/"><Logo /></BrandHomeLink>
         <div className="flex items-center gap-2">
           <ThemeToggle />
           {status === "ready" ? (
@@ -85,7 +86,7 @@ export default function Landing() {
           ))}
         </div>
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t pt-8 text-xs text-muted-foreground sm:flex-row">
-          <Logo className="opacity-80" />
+          <BrandHomeLink href="/"><Logo className="opacity-80" /></BrandHomeLink>
           <span>OwnerOS never initiates payments or sends email without your explicit approval.</span>
         </div>
       </section>
