@@ -70,11 +70,11 @@ function Opportunities() {
   const opps = useOpportunities();
   const qa = useQuickActions();
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px]">
       <div className="grid content-start gap-3">
         <div className="flex items-center gap-2 text-[13px] text-muted-foreground"><Database className="size-3.5" />From your data. Each card shows the numbers it's based on.</div>
         {opps.length === 0 ? <EmptyState icon={Lightbulb} title="No opportunities detected yet" description="As you add clients, invoices, and deals, OwnerOS spots openings here." /> : opps.map((o) => (
-          <div key={o.id} className="rounded-xl border bg-card p-4">
+          <div key={o.id} className="surface rounded-xl border p-4">
             <div className="flex flex-wrap items-start gap-2"><Lightbulb className="mt-0.5 size-4 text-brand" /><div className="min-w-0 flex-1"><div className="text-[14px] font-semibold">{o.title}</div><p className="mt-1 text-[13px] text-muted-foreground">{o.detail}</p><div className="mt-2 flex flex-wrap items-center gap-2"><Badge variant="outline"><Database className="size-2.5" />{o.evidence}</Badge>{o.action && (o.action.href ? <Button size="xs" variant="outline" asChild><Link href={o.action.href}>{o.action.label}</Link></Button> : <Button size="xs" variant="outline" onClick={() => qa.open("task", { task: { title: o.action!.task, description: o.detail } })}><ListPlus className="size-3" />{o.action.label}</Button>)}</div></div></div>
           </div>
         ))}
@@ -115,7 +115,7 @@ function CompetitorForm({ open, onOpenChange, c }: { open: boolean; onOpenChange
       <DialogContent wide>
         <DialogHeader><DialogTitle>{c ? `Edit ${c.name}` : "Add a competitor"}</DialogTitle><DialogDescription>Add sources for anything you looked up, so it's clear what's researched and what's your own read.</DialogDescription></DialogHeader>
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Name"><Input value={v.name ?? ""} onChange={(e) => set("name", e.target.value)} autoFocus /></Field>
             <Field label="Website"><Input value={v.website ?? ""} onChange={(e) => set("website", e.target.value)} placeholder="https://" /></Field>
             <Field label="Products & services"><Textarea value={v.products ?? ""} onChange={(e) => set("products", e.target.value)} className="min-h-14" /></Field>
@@ -160,9 +160,9 @@ function Competitors() {
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2"><p className="text-[13px] text-muted-foreground">Researched findings show their sources and the date they were checked. Anything without sources is your own notes.</p><Button size="sm" className="ml-auto" onClick={() => setForm({ open: true, c: null })}><Plus className="size-3.5" /> Add competitor</Button></div>
       {data.length === 0 ? <EmptyState icon={Telescope} title="No competitors tracked" description="Add the businesses you compete with to compare offers, pricing, and positioning." /> : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {data.map((c) => (
-            <div key={c.id} className="rounded-xl border bg-card p-4">
+            <div key={c.id} className="surface rounded-xl border p-4">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2"><span className="text-[14px] font-semibold">{c.name}</span>{c.sources.length ? <Badge variant="success"><BookOpen className="size-2.5" />Researched {c.researched_at ? format(parseISO(c.researched_at), "MMM d, yyyy") : ""}</Badge> : <Badge variant="outline">Your notes · unverified</Badge>}</div>

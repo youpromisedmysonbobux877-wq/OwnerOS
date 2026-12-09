@@ -66,7 +66,7 @@ export function TimePanel() {
         </SectionCard>
       )}
       <SectionCard title="Who's working" description={`${active.length} of ${employees.length} clocked in right now`}>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {employees.map((e) => {
             const a = active.find((x) => x.employee_id === e.id);
             const br = a ? breaks.find((b) => b.time_entry_id === a.id && !b.end_at) : null;
@@ -94,7 +94,7 @@ export function TimePanel() {
         {log.length === 0 ? <EmptyState title="No entries in this range" className="py-8" /> : (
           <div className="max-h-[480px] overflow-auto scrollbar-thin">
             <Table>
-              <TableHeader className="sticky top-0 z-10 bg-card"><TableRow><TableHead className="pl-5">Employee</TableHead><TableHead>Date</TableHead><TableHead>In → Out</TableHead><TableHead className="text-right">Breaks</TableHead><TableHead className="text-right">Payable</TableHead><TableHead /><TableHead className="w-10 pr-5" /></TableRow></TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-card-solid"><TableRow><TableHead className="pl-5">Employee</TableHead><TableHead>Date</TableHead><TableHead>In → Out</TableHead><TableHead className="text-right">Breaks</TableHead><TableHead className="text-right">Payable</TableHead><TableHead /><TableHead className="w-10 pr-5" /></TableRow></TableHeader>
               <TableBody>
                 {log.slice(0, 200).map((e) => {
                   const c = calcEntry(e, breaks, settings, now);
@@ -149,8 +149,8 @@ export function TimesheetsPanel() {
         {pending > 0 && <Badge variant="brand">{pending} awaiting approval</Badge>}
         <Button size="sm" variant="outline" className="ml-auto" onClick={exportAll}><Download className="size-3.5" /> Export week</Button>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-        <div className="divide-y self-start rounded-xl border bg-card">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
+        <div className="divide-y self-start surface rounded-xl border">
           {rows.map((r) => (
             <button key={r.e.id} onClick={() => setSelected(r.e.id)} className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left text-[13px] transition hover:bg-accent/50", sel === r.e.id && "bg-accent")}>
               <Avatar name={r.e.full_name} size={26} />
@@ -233,7 +233,7 @@ export function WorkforceAnalytics() {
         <SimpleSelect className="h-8 w-40" value={proj} allowNone="All projects" onChange={setProj} options={projects.map((p) => ({ value: p.id, label: p.name }))} />
         <Button size="sm" variant="outline" className="ml-auto" onClick={exportCsv}><Download className="size-3.5" /> CSV</Button>
       </div>
-      <div className="flex items-start gap-2 rounded-xl border bg-card px-4 py-3 text-[12.5px] text-muted-foreground">
+      <div className="flex items-start gap-2 surface rounded-xl border px-4 py-3 text-[12.5px] text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" />
         Hours and task counts show workload and capacity, not how well someone is doing. Use them as context for conversations, alongside quality, outcomes, and the nature of each person&apos;s role.
       </div>
@@ -244,7 +244,7 @@ export function WorkforceAnalytics() {
         <StatCard label="Tasks completed" value={formatNumber(done)} hint={done ? `${Math.round((onTime / done) * 100)}% on time` : undefined} />
         {role === "owner" ? <StatCard label="Labor cost (est.)" value={formatMoney(cost, business?.currency, true)} hint="from hourly rates" /> : <StatCard label="Days worked" value={formatNumber(per.reduce((s, r) => s + r.daysWorked, 0))} />}
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard title="Hours by person"><BarList items={per.map((r) => ({ id: r.p.id, name: r.p.full_name, value: r.hours })).sort((a, b) => b.value - a.value)} format="hours" /></SectionCard>
         <SectionCard title="Hours by week"><BarsChart data={weekly} format="hours" series={[{ key: "hours", label: "Payable hours", color: SERIES[0] }]} height={220} /></SectionCard>
       </div>
@@ -317,7 +317,7 @@ export function PoliciesPanel() {
   return (
     <SectionCard title="Time, break, and overtime policies" description="Used to calculate payable hours, overtime, and alerts. Check your local labor rules; OwnerOS doesn't give legal advice.">
       <fieldset disabled={!owner} className="grid gap-5">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Weekly overtime after (hours)"><Input type="number" min={1} value={v.overtime_weekly_threshold} onChange={(e) => set("overtime_weekly_threshold", Number(e.target.value))} /></Field>
           <Field label="Daily overtime after (hours)" hint="Leave empty if not used"><Input type="number" min={1} value={v.overtime_daily_threshold ?? ""} onChange={(e) => set("overtime_daily_threshold", e.target.value === "" ? null : Number(e.target.value))} /></Field>
           <Field label="Overtime pay multiplier"><Input type="number" step="0.1" min={1} value={v.overtime_multiplier} onChange={(e) => set("overtime_multiplier", Number(e.target.value))} /></Field>

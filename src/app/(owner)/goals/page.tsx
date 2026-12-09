@@ -77,7 +77,7 @@ function GoalForm({ open, onOpenChange, goal }: { open: boolean; onOpenChange: (
         }}>
           <Field label="Goal"><Input value={v.title ?? ""} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Reach $100k monthly revenue" autoFocus /></Field>
           <Field label="Why it matters"><Textarea value={v.description ?? ""} onChange={(e) => set("description", e.target.value)} className="min-h-14" /></Field>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Measure" className="sm:col-span-2" hint={v.metric !== "manual" ? "Progress updates automatically from your data." : undefined}><SimpleSelect value={v.metric} onChange={(m) => set("metric", (m ?? "manual") as Goal["metric"])} options={metrics.map((m) => ({ value: m.value, label: m.label }))} /></Field>
             <Field label="Target"><Input type="number" step="any" value={v.target_value ?? ""} onChange={(e) => set("target_value", e.target.value as unknown as number)} /></Field>
             {v.metric === "manual" && <>
@@ -131,7 +131,7 @@ function GoalCard({ g, onEdit }: { g: G; onEdit: () => void }) {
   };
   const complete = async () => { await store.update("goals", g.id, { status: "completed" }); toast.success("Goal completed. Nice work."); };
   return (
-    <div className={cn("flex flex-col rounded-xl border bg-card", g.status !== "active" && "opacity-80")}>
+    <div className={cn("flex flex-col surface rounded-xl border", g.status !== "active" && "opacity-80")}>
       <div className="flex items-start gap-3 px-5 pt-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -204,7 +204,7 @@ function Timeline({ goals }: { goals: G[] }) {
   const months: Date[] = [];
   for (let m = start; m < end; m = addMonths(m, 1)) months.push(m);
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card scrollbar-thin">
+    <div className="overflow-x-auto surface rounded-xl border scrollbar-thin">
       <div className="min-w-[760px]">
         <div className="relative ml-56 h-8 border-b">
           {months.map((m) => <div key={m.toISOString()} className="absolute top-0 h-full border-l pl-1.5 pt-2 text-[11px] text-muted-foreground" style={{ left: pos(m) }}>{format(m, "MMM yy")}</div>)}
@@ -290,13 +290,13 @@ function Inner() {
       <Tabs value={tab} onValueChange={(t) => router.replace(`/goals?tab=${t}`, { scroll: false })}>
         <TabsList className="mb-4"><TabsTrigger value="goals">Goals</TabsTrigger><TabsTrigger value="timeline">Timeline</TabsTrigger></TabsList>
         <TabsContent value="goals">
-          <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_340px]">
             <div className="grid content-start gap-3">
-              <div className="flex rounded-lg border bg-card p-0.5 self-start w-fit">
+              <div className="flex surface rounded-lg border p-0.5 self-start w-fit">
                 {(["active", "completed", "all"] as const).map((f) => <button key={f} onClick={() => setFilter(f)} className={cn("rounded-md px-2.5 py-1 text-[12.5px] font-medium capitalize text-muted-foreground", filter === f && "bg-secondary text-foreground")}>{f}</button>)}
               </div>
               {loading ? <LoadingBlock /> : shown.length === 0 ? <EmptyState icon={Target} title="No goals here" description="Set a measurable goal to start tracking progress." action={<Button size="sm" onClick={() => setForm({ open: true })}>New goal</Button>} /> : (
-                <div className="grid gap-3 lg:grid-cols-2">{shown.map((g) => <GoalCard key={g.id} g={g} onEdit={() => setForm({ open: true, goal: data.find((x) => x.id === g.id) })} />)}</div>
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{shown.map((g) => <GoalCard key={g.id} g={g} onEdit={() => setForm({ open: true, goal: data.find((x) => x.id === g.id) })} />)}</div>
               )}
             </div>
             <div className="content-start"><Assistant goals={goals} /></div>

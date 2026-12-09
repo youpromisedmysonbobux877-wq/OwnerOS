@@ -54,7 +54,7 @@ function ProfileTab() {
           </label>
           <div className="text-xs text-muted-foreground">Logo · PNG, JPG or SVG<br />{v.logo_url && <button type="button" className="text-foreground underline-offset-2 hover:underline" onClick={() => set("logo_url", null)}>Remove logo</button>}</div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Business name"><Input value={v.name ?? ""} onChange={(e) => set("name", e.target.value)} /></Field>
           <Field label="Industry"><SimpleSelect value={v.industry} onChange={(x) => set("industry", x)} options={INDUSTRIES.map((i) => ({ value: i, label: i }))} /></Field>
           <Field label="Website"><Input value={v.website ?? ""} placeholder="https://" onChange={(e) => set("website", e.target.value)} /></Field>
@@ -102,7 +102,7 @@ function Overview() {
   return (
     <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
       {items.map(([l, n]) => (
-        <div key={l} className="rounded-xl border bg-card px-4 py-3">
+        <div key={l} className="surface rounded-xl border px-4 py-3">
           <div className="text-xs text-muted-foreground">{l}</div>
           <div className="tabular mt-0.5 text-lg font-semibold">{n}</div>
         </div>

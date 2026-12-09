@@ -67,7 +67,7 @@ export function EventForm({ open, onOpenChange, defaults }: { open: boolean; onO
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <Field label="Title"><Input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Starts"><Input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
             <Field label="Duration">
               <SimpleSelect value={duration} onChange={(d) => setDuration(d ?? "30")} options={["15", "30", "45", "60", "90", "120"].map((m) => ({ value: m, label: `${m} min` }))} />

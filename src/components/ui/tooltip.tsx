@@ -15,7 +15,7 @@ function Tooltip({ content, children, side = "top" }: { content: React.ReactNode
           side={side}
           sideOffset={6}
           className={cn(
-            "z-50 max-w-xs rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground shadow-md animate-in fade-in-0 zoom-in-95",
+            "z-50 max-w-xs rounded-md border border-border-strong floating px-2 py-1 text-xs text-popover-foreground shadow-lg animate-in fade-in-0 zoom-in-95",
           )}
         >
           {content}

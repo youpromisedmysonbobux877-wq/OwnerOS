@@ -23,8 +23,13 @@ export default function Landing() {
   const router = useRouter();
   return (
     <div className="relative min-h-svh overflow-hidden">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-[radial-gradient(60%_60%_at_50%_0%,color-mix(in_oklab,var(--brand)_14%,transparent),transparent)]" />
-      <header className="relative mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[1000px] bg-[radial-gradient(65%_55%_at_50%_30%,color-mix(in_oklab,var(--brand)_11%,transparent),transparent_80%)]" />
+      {/* Horizon grid: a faint perspective plane under the hero, masked so it fades into the field. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-[120px] h-[620px] opacity-60 [mask-image:radial-gradient(60%_70%_at_50%_30%,black,transparent_75%)] [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:56px_56px]"
+      />
+      <header className="relative z-10 mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
         <Logo />
         <div className="flex items-center gap-2">
           <ThemeToggle />
@@ -38,11 +43,13 @@ export default function Landing() {
           )}
         </div>
       </header>
-      <section className="relative mx-auto max-w-4xl px-6 pt-20 pb-16 text-center sm:pt-28">
-        <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border bg-card/70 px-3 py-1 text-xs text-muted-foreground shadow-xs backdrop-blur">
-          <span className="size-1.5 rounded-full bg-brand" /> The operating system for business owners
+      <section className="stagger relative mx-auto max-w-4xl px-6 pt-20 pb-20 text-center sm:pt-28">
+        <div>
+          <div className="glass mx-auto mb-6 inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground shadow-[inset_0_1px_0_var(--edge-light)]">
+            <span className="size-1.5 rounded-full bg-brand shadow-[0_0_10px_var(--brand)]" /> The operating system for business owners
+          </div>
         </div>
-        <h1 className="text-balance text-4xl font-semibold tracking-[-0.04em] sm:text-6xl">Run your entire business from one calm, intelligent dashboard.</h1>
+        <h1 className="text-gradient text-balance text-4xl leading-[1.05] font-semibold tracking-[-0.045em] sm:text-[64px]">Run your entire business from one calm, intelligent dashboard.</h1>
         <p className="mx-auto mt-5 max-w-2xl text-pretty text-[15px] text-muted-foreground sm:text-lg">
           Finances, clients, employees, hours, projects, documents, and goals — connected, and explained by an AI advisor that knows the difference between your data and a guess.
         </p>
@@ -64,12 +71,16 @@ export default function Landing() {
         <p className="mt-3 text-xs text-muted-foreground">The demo uses a fictional company. Nothing you do there touches real data.</p>
       </section>
       <section className="relative mx-auto max-w-6xl px-6 pb-24">
-        <div className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
+        <div className="hairline-gradient mb-14" />
+        <div className="surface reveal-on-scroll grid grid-cols-1 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((f) => (
-            <div key={f.title} className="bg-card p-6 transition-colors hover:bg-muted/40">
-              <f.icon className="size-5 text-brand" />
-              <h3 className="mt-4 text-sm font-semibold">{f.title}</h3>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{f.body}</p>
+            <div key={f.title} className="group/feature relative bg-card-solid/90 p-6 transition-colors duration-300 hover:bg-card-solid/60">
+              <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_60%_at_0%_0%,color-mix(in_oklab,var(--brand)_10%,transparent),transparent)] opacity-0 transition-opacity duration-500 group-hover/feature:opacity-100" />
+              <span className="relative flex size-9 items-center justify-center rounded-lg border bg-card shadow-[inset_0_1px_0_var(--edge-light)] transition-colors duration-300 group-hover/feature:border-[color-mix(in_oklab,var(--brand)_40%,var(--border))]">
+                <f.icon className="size-[18px] text-brand" />
+              </span>
+              <h3 className="relative mt-4 text-sm font-semibold">{f.title}</h3>
+              <p className="relative mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{f.body}</p>
             </div>
           ))}
         </div>

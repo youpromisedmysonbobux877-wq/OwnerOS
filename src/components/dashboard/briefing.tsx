@@ -76,7 +76,7 @@ export function Briefing({ full }: { full?: boolean }) {
         </div>
         {!full && <Button variant="ghost" size="sm" asChild><Link href="/briefing">Full briefing <ArrowRight className="size-3.5" /></Link></Button>}
       </div>
-      <div className="grid gap-6 p-5 lg:grid-cols-[1.1fr_2fr]">
+      <div className="grid grid-cols-1 gap-6 p-5 lg:grid-cols-[1.1fr_2fr]">
         <div>
           <div className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Top 3 priorities</div>
           {top3.length ? top3.map((i, n) => <InsightRow key={i.id} insight={i} rank={n + 1} compact />) : <p className="text-sm text-muted-foreground">Nothing urgent. A good day to work on growth.</p>}

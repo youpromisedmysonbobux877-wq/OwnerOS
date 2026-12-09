@@ -44,7 +44,7 @@ export function OverviewPanel() {
         <StatCard loading={loading} label="Accounts receivable" icon={FileWarning} value={formatMoney(s.receivable, cur, true)} hint={`${formatMoney(s.overdueAmount, cur, true)} overdue`} />
         <StatCard loading={loading} label="Accounts payable" icon={CreditCard} value={s.payable == null ? "—" : formatMoney(s.payable, cur, true)} hint={s.payable == null ? "Import or connect accounting" : "latest recorded"} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard title="Revenue vs expenses" description="Monthly, last 12 months" tag={<Source />}>
           <TrendChart data={s.series} currency={cur} series={[{ key: "revenue", label: "Revenue", color: SERIES[0] }, { key: "expenses", label: "Expenses", color: SERIES[1] }]} />
         </SectionCard>
@@ -112,7 +112,7 @@ export function AnalyticsPanel() {
   if (!invoices.length && !expenses.length) return <EmptyState title="No financial data yet" description="Add invoices and expenses, import a spreadsheet, or connect your accounting software." />;
   return (
     <div className="grid gap-4">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard title="Quarterly performance" description="Revenue, expenses, and profit by quarter (current quarter is partial)" tag={<Source />}>
           <BarsChart data={q} currency={cur} series={[{ key: "revenue", label: "Revenue", color: SERIES[0] }, { key: "expenses", label: "Expenses", color: SERIES[1] }, { key: "profit", label: "Profit", color: SERIES[2] }]} />
           {lastQ && prevYearQ && (
@@ -130,7 +130,7 @@ export function AnalyticsPanel() {
           <BarList items={revenueByProduct(invoices, products)} currency={cur} color="var(--chart-3)" />
         </SectionCard>
         <SectionCard title="Expense categories" description="Last 12 months" className="lg:col-span-2">
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <BarList items={expenseCategories(expenses)} currency={cur} color="var(--chart-2)" limit={6} />
             <BarsChart data={series} currency={cur} series={[{ key: "expenses", label: "Expenses", color: SERIES[1] }]} height={200} />
           </div>
@@ -167,7 +167,7 @@ export function ForecastPanel() {
         <Info className="mt-0.5 size-4 shrink-0 text-brand" />
         <p className="text-muted-foreground"><span className="font-medium text-foreground">These are estimates, not predictions.</span> They start from your average of the last three full months ({f.basedOnMonths.join(", ")}: {formatMoney(f.baseRev, cur)} revenue and {formatMoney(f.baseExp, cur)} expenses per month) and apply the assumptions you set. Conservative and best case shift monthly revenue growth by 2 points either way.</p>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
         <SectionCard title="Assumptions" tag={<SourceBadge source="estimate" />}>
           <div className="grid gap-5">
             <Slider label="Monthly revenue growth" value={a.revenueGrowthPct} min={-10} max={15} step={0.5} suffix="%" onChange={(v) => setA({ ...a, revenueGrowthPct: v })} />
@@ -178,9 +178,9 @@ export function ForecastPanel() {
           </div>
         </SectionCard>
         <div className="grid min-w-0 gap-4">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {(["conservative", "expected", "best"] as const).map((k) => (
-              <div key={k} className={cn("rounded-xl border bg-card px-4 py-3", k === "expected" && "border-brand/40")}>
+              <div key={k} className={cn("surface rounded-xl border px-4 py-3", k === "expected" && "border-brand/40")}>
                 <div className="text-xs text-muted-foreground">{k === "best" ? "Best case" : k === "expected" ? "Expected" : "Conservative"} · next {a.months} months</div>
                 <div className="tabular mt-0.5 text-lg font-semibold">{formatMoney(f.totals[k].revenue, cur, true)}</div>
                 <div className={cn("text-xs", f.totals[k].profit < 0 ? "text-danger" : "text-muted-foreground")}>{formatMoney(f.totals[k].profit, cur, true)} profit</div>
@@ -238,9 +238,9 @@ export function FinanceReportsPanel() {
   };
 
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {reports.map((r) => (
-        <div key={r.id} className="flex flex-col rounded-xl border bg-card p-4">
+        <div key={r.id} className="flex flex-col surface rounded-xl border p-4">
           <div className="text-[13.5px] font-medium">{r.title}</div>
           <p className="mt-0.5 flex-1 text-[12.5px] text-muted-foreground">{r.desc}</p>
           <div className="mt-3 flex items-center gap-2">

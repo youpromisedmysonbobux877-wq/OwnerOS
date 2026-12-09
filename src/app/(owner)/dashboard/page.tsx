@@ -95,11 +95,11 @@ export default function DashboardPage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={business.logo_url} alt="" className="size-12 rounded-xl object-cover ring-1 ring-border" />
           ) : (
-            <span className="flex size-12 items-center justify-center rounded-xl bg-primary text-lg font-semibold text-primary-foreground">{business?.name[0]}</span>
+            <span className="flex size-12 items-center justify-center rounded-xl bg-[linear-gradient(145deg,color-mix(in_oklab,var(--brand)_75%,var(--aurora)),color-mix(in_oklab,var(--brand)_60%,#1a1840))] text-lg font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_24px_-8px_color-mix(in_oklab,var(--brand)_60%,transparent)]">{business?.name[0]}</span>
           )}
           <div>
             <div className="text-xs font-medium text-muted-foreground">{business?.name} · {format(new Date(), "EEEE, MMMM d, yyyy")}</div>
-            <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.03em]">{greeting()}, {profile?.full_name.split(" ")[0]}.</h1>
+            <h1 className="text-gradient mt-0.5 text-[26px] leading-tight font-semibold tracking-[-0.035em]">{greeting()}, {profile?.full_name.split(" ")[0]}.</h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><StatusDot tone={healthTone} /> Business health: <span className="font-medium text-foreground">{health}</span></span>
               <Link href="/briefing" className="hover:text-foreground">{critical + warnings} item{critical + warnings === 1 ? "" : "s"} need attention</Link>
@@ -114,7 +114,7 @@ export default function DashboardPage() {
 
       {/* KPI row */}
       {isOwner && (
-        <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="stagger mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
           <StatCard loading={loading} label="Total revenue (12 mo)" icon={BarChart3} value={formatMoney(s.totalRevenue12, cur, true)} hint="invoiced, trailing 12 months" />
           <StatCard loading={loading} label="Monthly revenue" icon={TrendingUp} value={formatMoney(s.lastMonthRevenue, cur)} delta={s.monthRevenueChange} deltaLabel="vs prior month" />
           <StatCard loading={loading} label="Monthly expenses" icon={Wallet} value={formatMoney(s.lastMonthExpenses, cur)} delta={s.monthExpenseChange} invert deltaLabel="vs prior month" />
@@ -140,7 +140,7 @@ export default function DashboardPage() {
       </Card>
 
       {/* Widgets */}
-      <div className="grid gap-4 lg:grid-cols-6">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-6">
         {order.filter((id) => !hidden.includes(id)).map((id) => {
           const w = WIDGETS.find((x) => x.id === id);
           if (!w) return null;
@@ -159,7 +159,7 @@ export default function DashboardPage() {
               const w = WIDGETS.find((x) => x.id === id)!;
               const isHidden = hidden.includes(id);
               return (
-                <div key={id} className={cn("flex items-center gap-2 rounded-lg border bg-card px-3 py-2", isHidden && "opacity-55")}>
+                <div key={id} className={cn("flex items-center gap-2 surface rounded-lg border px-3 py-2", isHidden && "opacity-55")}>
                   {isHidden ? <EyeOff className="size-4 text-muted-foreground" /> : <Eye className="size-4 text-muted-foreground" />}
                   <span className="flex-1 text-sm">{w.label}</span>
                   <Button size="icon-sm" variant="ghost" onClick={() => move(id, -1)} disabled={i === 0} aria-label="Move up"><ArrowUp className="size-3.5" /></Button>

@@ -88,7 +88,7 @@ export function TaskDetail({ taskId, onClose, employeeView }: { taskId: string |
             {manager && <Button size="sm" variant="ghost" onClick={() => setEditing(true)}><Pencil className="size-3.5" /> Edit / reassign</Button>}
           </div>
           {t.description && <div className="whitespace-pre-wrap rounded-lg bg-muted/50 p-3 text-[13px] leading-relaxed">{t.description}</div>}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Assigned to</div>
               {people.length ? people.map((p) => <div key={p.id} className="flex items-center gap-2 py-0.5 text-[13px]"><Avatar name={p.full_name} size={22} />{p.full_name}</div>) : <span className="text-[13px] text-muted-foreground">Unassigned</span>}

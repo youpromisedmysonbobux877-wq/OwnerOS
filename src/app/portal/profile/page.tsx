@@ -34,7 +34,7 @@ export default function MyProfilePage() {
               <label className="cursor-pointer"><Avatar name={v.full_name || "?"} src={v.avatar_url} size={56} /><input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) try { setV({ ...v, avatar_url: await imageToDataUrl(f, 160) }); } catch (x) { toast.error((x as Error).message); } }} /></label>
               <span className="text-xs text-muted-foreground">Click your photo to change it</span>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Full name"><Input value={v.full_name} onChange={(e) => setV({ ...v, full_name: e.target.value })} /></Field>
               <Field label="Phone"><Input value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} /></Field>
               <Field label="Email" hint="Contact your manager to change your sign-in email."><Input value={profile?.email ?? ""} disabled /></Field>

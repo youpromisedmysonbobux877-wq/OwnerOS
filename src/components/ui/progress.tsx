@@ -20,7 +20,7 @@ function Progress({
       className={cn("relative h-1.5 w-full overflow-hidden rounded-full bg-muted", className)}
     >
       <div
-        className={cn("h-full rounded-full bg-brand transition-[width] duration-500 ease-out", indicatorClassName)}
+        className={cn("h-full rounded-full bg-[linear-gradient(90deg,var(--brand),color-mix(in_oklab,var(--brand)_55%,var(--aurora)))] transition-[width] duration-700 ease-out-soft", indicatorClassName)}
         style={{ width: `${v}%` }}
       />
     </div>

@@ -61,7 +61,7 @@ export function ExpensesPanel() {
           <p className="mt-1.5 text-xs text-muted-foreground">Flagged when a category runs {settings.expense_spike_pct}% or more above its trailing average. Change the threshold in Settings.</p>
         </div>
       )}
-      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
         <div className="grid min-w-0 gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-44 flex-1 sm:max-w-56"><Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search expenses" className="h-8 pl-8" /></div>
@@ -75,9 +75,9 @@ export function ExpensesPanel() {
           </div>
           <div className="text-xs text-muted-foreground">{rows.length} expenses · <span className="tabular font-medium text-foreground">{formatMoney(total, cur)}</span></div>
           {loading ? <LoadingBlock /> : rows.length === 0 ? <EmptyState title="No expenses match" description="Try another filter, add an expense, or import a spreadsheet." /> : (
-            <div className="max-h-[560px] overflow-auto rounded-xl border bg-card scrollbar-thin">
+            <div className="max-h-[560px] overflow-auto surface rounded-xl border scrollbar-thin">
               <Table>
-                <TableHeader className="sticky top-0 z-10 bg-card"><TableRow><TableHead>Date</TableHead><TableHead>Vendor</TableHead><TableHead>Category</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="w-24" /></TableRow></TableHeader>
+                <TableHeader className="sticky top-0 z-10 bg-card-solid"><TableRow><TableHead>Date</TableHead><TableHead>Vendor</TableHead><TableHead>Category</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="w-24" /></TableRow></TableHeader>
                 <TableBody>
                   {rows.slice(0, 300).map((e) => (
                     <TableRow key={e.id}>

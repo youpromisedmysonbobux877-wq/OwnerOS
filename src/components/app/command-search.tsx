@@ -65,7 +65,7 @@ export function CommandSearch() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex h-8 w-full max-w-72 items-center gap-2 rounded-lg border bg-card px-2.5 text-[13px] text-muted-foreground shadow-xs transition hover:border-foreground/20"
+        className="flex h-8 w-full max-w-72 items-center gap-2 rounded-lg border bg-card px-2.5 text-[13px] text-muted-foreground shadow-[inset_0_1px_0_var(--edge-light)] transition duration-200 hover:border-border-strong hover:text-foreground"
       >
         <Search className="size-3.5" />
         <span className="flex-1 text-left">Search…</span>
@@ -73,8 +73,8 @@ export function CommandSearch() {
       </button>
       <D.Root open={open} onOpenChange={setOpen}>
         <D.Portal>
-          <D.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px]" />
-          <D.Content className="fixed top-[14vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border bg-popover shadow-2xl">
+          <D.Overlay className="fixed inset-0 z-50 bg-[#04050a]/50 backdrop-blur-[3px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+          <D.Content className="fixed top-[14vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-border-strong floating data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]">
             <D.Title className="sr-only">Search</D.Title>
             <div className="flex items-center gap-2 border-b px-4">
               <Search className="size-4 text-muted-foreground" />

@@ -128,12 +128,12 @@ export function Directory() {
         <Button size="sm" className="ml-auto" onClick={() => qa.open("employee")}><UserRoundPlus className="size-3.5" /> Add employee</Button>
       </div>
       {loading ? <LoadingBlock /> : rows.length === 0 ? <EmptyState title="No one matches" description="Adjust filters or add a team member." /> : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((e) => {
             const openTasks = tasks.filter((t) => t.status !== "completed" && assignments.some((a) => a.task_id === t.id && a.employee_id === e.id));
             const p = presence(e.id);
             return (
-              <button key={e.id} onClick={() => setOpen(e.id)} className="flex items-start gap-3 rounded-xl border bg-card p-4 text-left transition hover:border-foreground/15">
+              <button key={e.id} onClick={() => setOpen(e.id)} className="flex items-start gap-3 surface rounded-xl border p-4 text-left surface-interactive">
                 <div className="relative"><Avatar name={e.full_name} src={e.avatar_url} size={40} /><span className="absolute -bottom-0.5 -right-0.5"><PresenceDot state={p} /></span></div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2"><span className="truncate text-[13.5px] font-semibold">{e.full_name}</span>{e.role !== "employee" && <Badge variant="outline" className="capitalize">{e.role}</Badge>}</div>

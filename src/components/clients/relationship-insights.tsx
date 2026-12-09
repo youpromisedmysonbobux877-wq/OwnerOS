@@ -55,7 +55,7 @@ export function RelationshipInsights({ onOpen }: { onOpen: (id: string) => void 
   const shrinking = scored.filter((x) => x.trend?.direction === "down");
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {sections.filter((s) => s.key !== "payments" || isOwner).map((s) => (
         <SectionCard key={s.key} title={<span className="inline-flex items-center gap-2"><s.icon className="size-4 text-muted-foreground" />{s.title}</span>} description={s.desc} tag={<DemoTag />}>
           {s.rows.length === 0 ? <EmptyState title="Nothing here right now" className="py-6" /> : (
@@ -81,7 +81,7 @@ export function RelationshipInsights({ onOpen }: { onOpen: (id: string) => void 
       ))}
       {isOwner && (
         <SectionCard title="Business activity trends" description="Invoiced in the last 90 days vs the 90 days before" tag={<DemoTag />}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-success"><TrendingUp className="size-3.5" /> Increasing</div>
               {growing.length ? growing.map(({ c, trend }) => <button key={c.id} onClick={() => onOpen(c.id)} className="flex w-full justify-between py-1 text-[13px] hover:underline"><span>{c.company}</span><span className="tabular text-muted-foreground">{formatMoney(trend!.recent, cur, true)}</span></button>) : <div className="text-xs text-muted-foreground">None</div>}

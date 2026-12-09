@@ -48,7 +48,7 @@ function ProfileTab() {
       <SectionCard title="Your profile">
         <form className="grid gap-4" onSubmit={async (e) => { e.preventDefault(); if (!v.full_name.trim()) return toast.error("Name is required."); await updateProfile({ full_name: v.full_name.trim(), phone: v.phone || null, avatar_url: v.avatar_url }); toast.success("Profile saved"); }}>
           <div className="flex items-center gap-3"><label className="cursor-pointer"><Avatar name={v.full_name || "?"} src={v.avatar_url} size={52} /><input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setV({ ...v, avatar_url: await imageToDataUrl(f, 160) }); }} /></label><span className="text-xs text-muted-foreground">Click to change your photo</span></div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Full name"><Input value={v.full_name} onChange={(e) => setV({ ...v, full_name: e.target.value })} /></Field>
             <Field label="Phone"><Input value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} /></Field>
             <Field label="Email"><Input value={profile?.email ?? ""} disabled /></Field>
@@ -141,14 +141,14 @@ function NotificationsTab() {
       </SectionCard>
       <SectionCard title="Alert thresholds" description="Tune when OwnerOS flags something.">
         <fieldset disabled={!owner} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Flag spending above average by (%)"><Input type="number" min={5} max={200} value={v.expense_spike_pct ?? 20} onChange={(e) => setV({ ...v, expense_spike_pct: Number(e.target.value) })} /></Field>
             <Field label="Client needs a follow-up after (days)"><Input type="number" min={7} max={180} value={v.contact_stale_days ?? 30} onChange={(e) => setV({ ...v, contact_stale_days: Number(e.target.value) })} /></Field>
           </div>
           <div>
             <div className="mb-1 text-[12.5px] font-medium">Relationship health weights</div>
             <p className="mb-2 text-xs text-muted-foreground">How much each signal counts toward a client&apos;s health indicator. The indicator describes account activity, never a judgment about the client.</p>
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               {(["recency", "payments", "engagement", "pipeline"] as const).map((k) => <Field key={k} label={k[0].toUpperCase() + k.slice(1)}><Input type="number" min={0} max={100} value={w[k]} onChange={(e) => setV({ ...v, health_weights: { ...w, [k]: Number(e.target.value) } })} /></Field>)}
             </div>
             {wSum !== 100 && <p className="mt-1.5 text-xs text-warning">Weights add up to {wSum}. They&apos;re normalized automatically, but 100 is easiest to read.</p>}

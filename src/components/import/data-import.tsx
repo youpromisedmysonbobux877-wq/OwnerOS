@@ -234,7 +234,7 @@ export function DataImport({ defaultTarget = "expenses", targets }: { defaultTar
 
   return (
     <div className="grid gap-5">
-      <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_1fr]">
         <Field label="Import into">
           <SimpleSelect value={targetId} onChange={(v) => setTargetId(v as Target["id"])} options={available.map((t) => ({ value: t.id, label: t.label }))} />
         </Field>
@@ -256,7 +256,7 @@ export function DataImport({ defaultTarget = "expenses", targets }: { defaultTar
         <>
           <div>
             <div className="mb-2 text-[12.5px] font-medium">Match columns</div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {target.fields.map((f) => (
                 <Field key={f.key} label={`${f.label}${f.required ? " *" : ""}`}>
                   <SimpleSelect value={mapping[f.key] == null ? undefined : String(mapping[f.key])} allowNone="Not in file" onChange={(v) => setMapping((m) => ({ ...m, [f.key]: v ? Number(v) : null }))} options={parsed.headers.map((h, i) => ({ value: String(i), label: h || `Column ${i + 1}` }))} />

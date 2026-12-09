@@ -18,7 +18,7 @@ export default function MySchedulePage() {
   return (
     <>
       <PageHeader title="My Schedule" description="Your shifts, meetings, and task deadlines for the next two weeks." actions={<div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setOffset((o) => o - 14)}>Earlier</Button><Button size="sm" variant="outline" disabled={offset === 0} onClick={() => setOffset(0)}>Today</Button><Button size="sm" variant="outline" onClick={() => setOffset((o) => o + 14)}>Later</Button></div>} />
-      <div className="divide-y rounded-xl border bg-card">
+      <div className="divide-y surface rounded-xl border">
         {days.map((d) => {
           const items = [
             ...shifts.filter((s) => isSameDay(parseISO(s.start_at), d)).map((s) => ({ k: s.id, icon: Clock, title: "Shift", time: `${format(parseISO(s.start_at), "h:mm a")} – ${format(parseISO(s.end_at), "h:mm a")}`, sub: s.notes, tone: "brand" })),

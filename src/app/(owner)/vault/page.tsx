@@ -79,7 +79,7 @@ function DocSheet({ doc, onClose, onEdit }: { doc: DocumentRecord | null; onClos
             {doc.summary && <div className="mb-3 rounded-lg bg-brand-soft/50 px-3 py-2"><div className="mb-0.5 text-xs font-medium text-brand">AI summary · verify against the original</div>{doc.summary}</div>}
             {facts.length ? (
               <dl className="grid gap-2 rounded-xl border p-3">
-                {facts.map((f) => <div key={f.label} className="grid gap-0.5 sm:grid-cols-[150px_1fr]"><dt className="text-muted-foreground">{f.label}</dt><dd>{f.value}</dd></div>)}
+                {facts.map((f) => <div key={f.label} className="grid grid-cols-1 gap-0.5 sm:grid-cols-[150px_1fr]"><dt className="text-muted-foreground">{f.label}</dt><dd>{f.value}</dd></div>)}
                 <p className="mt-1 text-xs text-muted-foreground">Quoted directly from the document text. Always confirm details in the original before relying on them.</p>
               </dl>
             ) : <p className="text-muted-foreground">{doc.extracted_text ? "No key terms detected." : "Text isn't available for this file yet. Text files are read on upload; PDF and Word text extraction runs when the AI assistant is connected."}</p>}
@@ -118,7 +118,7 @@ export default function VaultPage() {
   return (
     <>
       <PageHeader title="Business Vault" description="Contracts, licenses, policies, and every important file, organized, searchable, and access-controlled." actions={<Button size="sm" onClick={() => setForm({ open: true, doc: null })}><Upload className="size-3.5" /> Upload</Button>} />
-      <div className="grid gap-5 lg:grid-cols-[220px_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[220px_1fr]">
         <nav className="grid content-start gap-4">
           <div className="grid gap-0.5">
             <button className={navBtn(!folder && !category && !smart)} onClick={() => { setFolder(null); setCategory(null); setSmart(null); }}><FolderOpen className="size-3.5" />All documents <span className="ml-auto tabular text-xs">{docs.length}</span></button>
@@ -136,17 +136,17 @@ export default function VaultPage() {
         <div className="grid min-w-0 content-start gap-3">
           <div className="flex items-center gap-2">
             <div className="relative flex-1"><Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search names, tags, notes, and document text" className="h-9 pl-8" /></div>
-            <div className="flex rounded-lg border bg-card p-0.5">
+            <div className="flex surface rounded-lg border p-0.5">
               <button aria-label="Grid view" onClick={() => setView("grid")} className={cn("rounded-md p-1.5 text-muted-foreground", view === "grid" && "bg-secondary text-foreground")}><LayoutGrid className="size-4" /></button>
               <button aria-label="List view" onClick={() => setView("list")} className={cn("rounded-md p-1.5 text-muted-foreground", view === "list" && "bg-secondary text-foreground")}><ListIcon className="size-4" /></button>
             </div>
           </div>
           {loading ? <LoadingBlock /> : rows.length === 0 ? <EmptyState title={docs.length ? "No documents match" : "Your vault is empty"} description={docs.length ? "Try another search or folder." : "Upload contracts, licenses, insurance policies, and other key files."} action={<Button size="sm" onClick={() => setForm({ open: true })}>Upload</Button>} /> : view === "grid" ? (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {rows.map((d) => {
                 const e = expiry(d);
                 return (
-                  <button key={d.id} onClick={() => setOpen(d.id)} className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-left transition hover:border-foreground/15">
+                  <button key={d.id} onClick={() => setOpen(d.id)} className="flex flex-col gap-3 surface rounded-xl border p-4 text-left surface-interactive">
                     <div className="flex items-start gap-3">
                       <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary"><DocIcon mime={d.mime_type} className="size-4 text-muted-foreground" /></div>
                       <div className="min-w-0"><div className="line-clamp-2 text-[13px] font-medium leading-snug">{d.name}</div><div className="mt-0.5 text-xs text-muted-foreground">{d.category}</div></div>
@@ -162,7 +162,7 @@ export default function VaultPage() {
               })}
             </div>
           ) : (
-            <div className="divide-y rounded-xl border bg-card">
+            <div className="divide-y surface rounded-xl border">
               {rows.map((d) => {
                 const e = expiry(d);
                 return (

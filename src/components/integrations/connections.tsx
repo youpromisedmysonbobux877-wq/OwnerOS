@@ -54,7 +54,7 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
 
   return (
     <div className="grid gap-6">
-      <div className="flex items-start gap-3 rounded-xl border bg-card px-4 py-3 text-[13px]">
+      <div className="flex items-start gap-3 surface rounded-xl border px-4 py-3 text-[13px]">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" />
         <p className="text-muted-foreground">
           Connections use each provider&apos;s official sign-in (OAuth). OwnerOS asks for <span className="font-medium text-foreground">read-only access wherever possible</span>, stores tokens encrypted on the server, and never moves money or sends email on its own. You can disconnect at any time.
@@ -63,12 +63,12 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
       {groups.map((g) => (
         <div key={g}>
           <div className="mb-2 text-xs font-medium text-muted-foreground">{g}</div>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {defs.filter((d) => d.category === g).map((d) => {
               const row = rows.find((r) => r.provider === d.id);
               const connected = row?.status === "connected";
               return (
-                <div key={d.id} className="flex gap-3 rounded-xl border bg-card p-4">
+                <div key={d.id} className="flex gap-3 surface rounded-xl border p-4">
                   <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-[11px] font-semibold text-foreground/80">{MONO[d.id] ?? d.name[0]}</div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

@@ -35,7 +35,7 @@ export function ProjectForm({ open, onOpenChange, project }: { open: boolean; on
         <form className="grid gap-4" onSubmit={async (e) => { e.preventDefault(); if (!v.name?.trim()) return setErr("Name the project."); if (v.start_date && v.due_date && v.due_date < v.start_date) return setErr("Due date is before the start date."); if (await run(undefined)) onOpenChange(false); }}>
           <Field label="Project name"><Input value={v.name ?? ""} onChange={(e) => set("name", e.target.value)} autoFocus /></Field>
           <Field label="Description"><Textarea value={v.description ?? ""} onChange={(e) => set("description", e.target.value)} className="min-h-16" /></Field>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Client"><SimpleSelect value={v.client_id} allowNone="Internal" onChange={(c) => set("client_id", c)} options={clients.map((c) => ({ value: c.id, label: c.company ?? c.name }))} /></Field>
             <Field label="Status"><SimpleSelect value={v.status} onChange={(c) => set("status", c)} options={[{ value: "planning", label: "Planning" }, { value: "active", label: "Active" }, { value: "on_hold", label: "On hold" }, { value: "completed", label: "Completed" }]} /></Field>
             {role === "owner" && <Field label="Budget"><Input type="number" min={0} value={v.budget ?? ""} onChange={(e) => set("budget", e.target.value)} /></Field>}

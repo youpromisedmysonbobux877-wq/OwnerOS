@@ -69,7 +69,7 @@ function localMessage(text: string, proposals: TaskProposal[]): UIMessage {
 function ProposalCard({ p, onCreate }: { p: TaskProposal; onCreate: (p: TaskProposal) => Promise<void> }) {
   const [state, setState] = React.useState<"idle" | "busy" | "done">("idle");
   return (
-    <div className="flex items-start gap-3 rounded-lg border bg-card p-3">
+    <div className="flex items-start gap-3 surface rounded-lg border p-3">
       <ListPlus className="mt-0.5 size-4 shrink-0 text-brand" />
       <div className="min-w-0 flex-1">
         <div className="text-[13px] font-medium">{p.title}</div>
@@ -266,7 +266,7 @@ function AiChat() {
         </div>
       </aside>
 
-      <section className="flex min-w-0 min-h-[calc(100dvh-220px)] flex-col rounded-xl border bg-card">
+      <section className="flex min-w-0 min-h-[calc(100dvh-220px)] flex-col surface rounded-xl border">
         <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2 text-[12.5px] text-muted-foreground">
             <Info className="size-3.5 shrink-0" />
@@ -281,7 +281,7 @@ function AiChat() {
               <div className="mx-auto grid size-11 place-items-center rounded-xl bg-brand-soft text-brand"><Sparkles className="size-5" /></div>
               <h2 className="mt-3 text-[17px] font-semibold">Ask about {business?.name ?? "your business"}</h2>
               <p className="mt-1 text-[13px] text-muted-foreground text-pretty">I read your financials, clients, tasks, team, goals and documents. I can suggest tasks, but I never create anything, send email or move money without you.</p>
-              <div className="mt-5 grid gap-2 sm:grid-cols-2">
+              <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {SUGGESTED.map((s) => (
                   <button key={s} onClick={() => ask(s)} className="rounded-lg border px-3 py-2 text-left text-[13px] transition hover:bg-accent/50">{s}</button>
                 ))}

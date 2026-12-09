@@ -51,7 +51,7 @@ function ContactForm({ open, onOpenChange, contact }: { open: boolean; onOpenCha
             <label className="cursor-pointer"><Avatar name={v.name || "?"} src={v.avatar_url} size={48} /><input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) try { set("avatar_url", await imageToDataUrl(f, 128)); } catch (x) { setErr((x as Error).message); } }} /></label>
             <span className="text-xs text-muted-foreground">Click the circle to add a photo</span>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Name"><Input value={v.name ?? ""} onChange={(e) => set("name", e.target.value)} autoFocus /></Field>
             <Field label="Company"><Input value={v.company ?? ""} onChange={(e) => set("company", e.target.value)} /></Field>
             <Field label="Phone"><Input value={v.phone ?? ""} onChange={(e) => set("phone", e.target.value)} /></Field>
@@ -140,7 +140,7 @@ export default function QuickDialPage() {
       onDragStart={() => setDrag(c.id)}
       onDragOver={(e) => draggable && e.preventDefault()}
       onDrop={() => draggable && reorder(c.id)}
-      className={cn("group relative flex flex-col rounded-2xl border bg-card p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-md", drag === c.id && "opacity-50")}
+      className={cn("group relative flex flex-col surface rounded-2xl border p-4 transition hover:-translate-y-0.5 surface-interactive", drag === c.id && "opacity-50")}
     >
       {draggable && <GripVertical className="absolute top-3 left-2 size-3.5 cursor-grab text-muted-foreground/0 transition group-hover:text-muted-foreground/60" />}
       <div className="flex items-start justify-between">

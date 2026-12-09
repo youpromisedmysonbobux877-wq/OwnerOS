@@ -61,7 +61,7 @@ export function ExpenseForm({ open, onOpenChange, expense }: { open: boolean; on
           <DialogDescription>Categorized expenses power spending trends and unusual-change alerts.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Amount">
               <Input type="number" min={0} step="0.01" value={v.amount ?? ""} onChange={(e) => set("amount", e.target.value)} autoFocus />
             </Field>

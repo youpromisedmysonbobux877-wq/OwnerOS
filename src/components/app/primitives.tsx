@@ -21,11 +21,11 @@ export function PageHeader({
   eyebrow?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && <div className="mb-1.5 text-xs font-medium text-muted-foreground">{eyebrow}</div>}
-        <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-balance">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-[13.5px] text-muted-foreground text-pretty">{description}</p>}
+        {eyebrow && <div className="mb-2 text-xs font-medium text-muted-foreground">{eyebrow}</div>}
+        <h1 className={cn("text-[24px] leading-tight font-semibold tracking-[-0.03em] text-balance sm:text-[26px]", typeof title === "string" && "text-gradient")}>{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -108,15 +108,16 @@ export function StatCard({
   footer?: React.ReactNode;
 }) {
   return (
-    <Card className={cn("p-4 transition-colors hover:border-foreground/15", className)}>
+    <Card className={cn("surface-interactive group/stat relative overflow-hidden p-4", className)}>
+      <span aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-[linear-gradient(90deg,transparent,color-mix(in_oklab,var(--brand)_70%,transparent),transparent)] opacity-0 transition-opacity duration-500 group-hover/stat:opacity-100" />
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
-        {Icon && <Icon className="size-3.5 text-muted-foreground/70" />}
+        {Icon && <Icon className="size-3.5 text-muted-foreground/70 transition-colors duration-300 group-hover/stat:text-brand" />}
       </div>
       {loading ? (
         <Skeleton className="mt-2.5 h-7 w-28" />
       ) : (
-        <div className="mt-1.5 text-[22px] font-semibold tracking-[-0.03em] leading-tight">{value}</div>
+        <div className="mt-1.5 text-[22px] font-semibold tracking-[-0.03em] leading-tight tabular">{value}</div>
       )}
       {(delta !== undefined || hint) && (
         <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -144,8 +145,8 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-12 text-center", className)}>
-      <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-muted">
+    <div className={cn("flex flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-[radial-gradient(60%_80%_at_50%_0%,color-mix(in_oklab,var(--brand)_6%,transparent),transparent)] px-6 py-12 text-center", className)}>
+      <div className="mb-3 flex size-10 items-center justify-center rounded-full border bg-card shadow-[inset_0_1px_0_var(--edge-light)]">
         <Icon className="size-5 text-muted-foreground" />
       </div>
       <div className="text-sm font-medium">{title}</div>
@@ -208,7 +209,7 @@ export function SectionCard({
       <div className="flex items-start justify-between gap-3 px-5 pt-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h3 className="text-[13.5px] font-semibold tracking-[-0.01em]">{title}</h3>
+            <h3 className="text-[14px] font-semibold tracking-[-0.015em]">{title}</h3>
             {tag}
           </div>
           {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}

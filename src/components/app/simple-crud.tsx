@@ -50,10 +50,10 @@ export function SimpleCrud<T extends TableName>({ table, fields, noun, readOnly,
     <div>
       {!readOnly && <div className="mb-3 flex justify-end"><Button size="sm" variant="outline" onClick={() => { setErr(""); setEditing({}); }}><Plus className="size-3.5" /> Add {noun.toLowerCase()}</Button></div>}
       {loading ? <LoadingBlock /> : data.length === 0 ? <EmptyState title={`No ${noun.toLowerCase()}s yet`} className="py-8" /> : (
-        <div className="divide-y rounded-xl border bg-card">
+        <div className="divide-y surface rounded-xl border">
           {(data as unknown as Record<string, unknown>[]).map((row) => (
             <div key={row.id as string} className="flex items-center gap-4 px-4 py-3 text-[13px]">
-              <div className="grid min-w-0 flex-1 gap-x-6 gap-y-0.5 sm:grid-cols-3">
+              <div className="grid grid-cols-1 min-w-0 flex-1 gap-x-6 gap-y-0.5 sm:grid-cols-3">
                 {cols.map((f, i) => (
                   <div key={f.key} className={i === 0 ? "font-medium" : "truncate text-muted-foreground"}>
                     {f.render ? f.render(row[f.key]) : f.type === "switch" ? (row[f.key] ? f.label : "") : String(row[f.key] ?? (i === 0 ? "" : "—"))}

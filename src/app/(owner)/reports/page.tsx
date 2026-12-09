@@ -199,7 +199,7 @@ function Inner() {
   return (
     <>
       <PageHeader title="Reports" description="Filter by date, person, project, or department. Export to PDF or CSV." actions={<><Button size="sm" variant="outline" onClick={csv}><Download className="size-3.5" /> CSV</Button><Button size="sm" onClick={pdf}><FileDown className="size-3.5" /> PDF</Button></>} />
-      <div className="grid gap-5 lg:grid-cols-[230px_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[230px_1fr]">
         <nav className="grid content-start gap-1">
           {available.map((r) => (
             <button key={r.id} onClick={() => setId(r.id)} className={cn("flex items-start gap-2.5 rounded-lg px-3 py-2 text-left transition hover:bg-accent", id === r.id && "bg-accent")}>
@@ -209,7 +209,7 @@ function Inner() {
           ))}
         </nav>
         <div className="grid min-w-0 content-start gap-4">
-          <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
+          <div className="flex flex-wrap items-end gap-3 surface rounded-xl border p-3">
             <Field label="Period" className="w-36"><SimpleSelect value={preset} onChange={(p) => { const v = p ?? "this_month"; setPreset(v); if (v !== "custom") setRange(presetRange(v)); }} options={PRESETS.map((p) => ({ value: p.id, label: p.label }))} /></Field>
             <Field label="From" className="w-36"><Input type="date" value={from} max={to} onChange={(e) => { setPreset("custom"); setRange([e.target.value, to]); }} /></Field>
             <Field label="To" className="w-36"><Input type="date" value={to} min={from} onChange={(e) => { setPreset("custom"); setRange([from, e.target.value]); }} /></Field>

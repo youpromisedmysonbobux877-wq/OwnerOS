@@ -76,12 +76,12 @@ export default function PulsePage() {
       {(missed.length > 0 || pendingSheets.length > 0 || review.length > 0) && (
         <div className="mt-4 grid gap-2">
           {missed.map((e) => <Link key={e.id} href="/team?tab=time" className="flex items-center gap-2 rounded-xl border border-danger/25 bg-danger-soft px-4 py-2.5 text-[13px]"><AlertTriangle className="size-4 text-danger" /><span><span className="font-medium">{name(e.employee_id)}</span> has been clocked in since {format(parseISO(e.clock_in), "EEE h:mm a")}. They may have missed a clock-out.</span></Link>)}
-          {pendingSheets.length > 0 && <Link href="/team?tab=timesheets" className="flex items-center gap-2 rounded-xl border bg-card px-4 py-2.5 text-[13px] hover:bg-accent/40"><FileClock className="size-4 text-brand" />{pendingSheets.length} timesheet{pendingSheets.length > 1 ? "s" : ""} waiting for approval</Link>}
-          {review.length > 0 && <Link href="/team?tab=delegation" className="flex items-center gap-2 rounded-xl border bg-card px-4 py-2.5 text-[13px] hover:bg-accent/40"><Eye className="size-4 text-brand" />{review.length} task{review.length > 1 ? "s" : ""} submitted for your review</Link>}
+          {pendingSheets.length > 0 && <Link href="/team?tab=timesheets" className="flex items-center gap-2 surface rounded-xl border px-4 py-2.5 text-[13px] hover:bg-accent/40"><FileClock className="size-4 text-brand" />{pendingSheets.length} timesheet{pendingSheets.length > 1 ? "s" : ""} waiting for approval</Link>}
+          {review.length > 0 && <Link href="/team?tab=delegation" className="flex items-center gap-2 surface rounded-xl border px-4 py-2.5 text-[13px] hover:bg-accent/40"><Eye className="size-4 text-brand" />{review.length} task{review.length > 1 ? "s" : ""} submitted for your review</Link>}
         </div>
       )}
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_380px]">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_380px]">
         <SectionCard title="Workload" description="Estimated hours of open work against each person's weekly capacity">
           <div className="grid gap-3">
             {workload.map((w) => (
