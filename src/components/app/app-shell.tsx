@@ -32,18 +32,19 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
             href={item.href}
             onClick={onNavigate}
             className={cn(
-              "group flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-              active && "bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(0,0,0,0.04)]",
+              "group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[color,background-color,box-shadow] duration-200 hover:bg-accent hover:text-foreground",
+              active &&
+                "bg-[linear-gradient(90deg,color-mix(in_oklab,var(--brand)_14%,transparent),color-mix(in_oklab,var(--brand)_3%,transparent))] text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--brand)_18%,var(--border))] before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-[2px] before:rounded-full before:bg-brand before:shadow-[0_0_8px_var(--brand)]",
               collapsed && "justify-center px-0",
             )}
           >
-            <Icon className={cn("size-[15px] shrink-0", active ? "text-foreground" : "text-muted-foreground/80 group-hover:text-foreground")} />
+            <Icon className={cn("size-[15px] shrink-0 transition-colors duration-200", active ? "text-brand" : "text-muted-foreground/80 group-hover:text-foreground")} />
             {!collapsed && <span className="truncate">{item.label}</span>}
           </Link>
         );
         return (
           <React.Fragment key={item.href}>
-            {showGroup && <div className="px-2.5 pt-4 pb-1 text-[11px] font-medium text-muted-foreground/70 first:pt-1">{item.group}</div>}
+            {showGroup && <div className="px-2.5 pt-5 pb-1.5 text-[11px] font-medium tracking-[0.01em] text-muted-foreground/60 first:pt-1">{item.group}</div>}
             {collapsed ? (
               <Tooltip content={item.label} side="right">
                 {link}
@@ -71,7 +72,7 @@ function BusinessSwitcher({ collapsed }: { collapsed: boolean }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className={cn("flex w-full items-center gap-2 rounded-lg p-1.5 text-left transition hover:bg-accent", collapsed && "justify-center")}>
+        <button className={cn("flex w-full items-center gap-2 rounded-lg border border-transparent p-1.5 text-left transition duration-200 hover:border-border hover:bg-accent", collapsed && "justify-center")}>
           {mark}
           {!collapsed && (
             <>
@@ -181,6 +182,7 @@ function DemoBanner() {
 
 export function AppShell({ children, variant }: { children: React.ReactNode; variant: "owner" | "employee" }) {
   const { role } = useSession();
+  const pathname = usePathname();
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   React.useEffect(() => {
@@ -224,7 +226,7 @@ export function AppShell({ children, variant }: { children: React.ReactNode; var
         <div className="flex flex-1">
           <aside
             className={cn(
-              "no-print sticky top-0 hidden h-svh shrink-0 border-r bg-sidebar transition-[width] duration-200 lg:block",
+              "no-print glass sticky top-0 hidden h-svh shrink-0 border-r bg-sidebar transition-[width] duration-300 ease-out-soft lg:block",
               collapsed ? "w-[60px]" : "w-[244px]",
             )}
           >
@@ -237,7 +239,7 @@ export function AppShell({ children, variant }: { children: React.ReactNode; var
             </SheetContent>
           </Sheet>
           <div className="flex min-w-0 flex-1 flex-col">
-            <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur-md sm:px-6">
+            <header className="no-print glass sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-[color-mix(in_oklab,var(--field-base)_62%,transparent)] px-4 sm:px-6">
               <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
                 <Menu className="size-4" />
               </Button>
@@ -249,7 +251,11 @@ export function AppShell({ children, variant }: { children: React.ReactNode; var
               <NotificationsBell />
               <ProfileMenu />
             </header>
-            <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+            <main className="mx-auto w-full max-w-[1400px] min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+              <div key={pathname} className="animate-page-in">
+                {children}
+              </div>
+            </main>
           </div>
         </div>
       </div>

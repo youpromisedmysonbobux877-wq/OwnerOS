@@ -78,12 +78,12 @@ export default function OnboardingPage() {
         <ol className="mb-8 flex items-center gap-2">
           {STEPS.map((s, i) => (
             <li key={s} className="flex flex-1 flex-col gap-2">
-              <span className={cn("h-1 rounded-full transition-colors", i <= step ? "bg-brand" : "bg-muted")} />
+              <span className={cn("h-1 rounded-full transition-[background-color,box-shadow] duration-500", i <= step ? "bg-brand shadow-[0_0_10px_-1px_var(--brand)]" : "bg-muted")} />
               <span className={cn("text-[11px] font-medium", i === step ? "text-foreground" : "text-muted-foreground")}>{s}</span>
             </li>
           ))}
         </ol>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-gradient text-[26px] leading-tight font-semibold tracking-[-0.03em]">
           {["Tell us about your business", "Where and how big", "How you make money", "Bring in your data"][step]}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -122,7 +122,7 @@ export default function OnboardingPage() {
           {step === 1 && (
             <>
               <Field label="Primary location"><Input value={v.location} placeholder="City, region" onChange={(e) => set("location", e.target.value)} /></Field>
-              <div className="grid gap-5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <Field label="Number of employees"><Input type="number" min={0} value={v.employee_count} onChange={(e) => set("employee_count", e.target.value)} /></Field>
                 <Field label="Business size"><SimpleSelect value={v.size || undefined} placeholder="Choose" onChange={(x) => set("size", x ?? "")} options={SIZES.map((i) => ({ value: i, label: i }))} /></Field>
               </div>
@@ -144,7 +144,7 @@ export default function OnboardingPage() {
                 ["Email & calendar", "Gmail, Outlook, Google Calendar, Microsoft Calendar"],
                 ["Spreadsheets", "Import CSV or Excel files of past revenue and expenses"],
               ].map(([t, d]) => (
-                <div key={t} className="flex items-start gap-3 rounded-xl border bg-card p-4">
+                <div key={t} className="surface surface-interactive flex items-start gap-3 rounded-xl border p-4">
                   <Check className="mt-0.5 size-4 text-brand" />
                   <div><div className="text-sm font-medium">{t}</div><div className="text-xs text-muted-foreground">{d}</div></div>
                 </div>

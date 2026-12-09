@@ -27,7 +27,7 @@ function Delegation() {
         <Button size="sm" className="ml-auto" onClick={() => qa.open("task")}><Plus className="size-3.5" /> Assign task</Button>
       </div>
       {review.length > 0 && (
-        <div className="rounded-xl border bg-card">
+        <div className="surface rounded-xl border">
           <div className="border-b px-4 py-2.5 text-[13px] font-semibold">Ready for review</div>
           {review.map((t) => <button key={t.id} onClick={() => setOpen(t.id)} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-[13px] hover:bg-accent/50"><span className="truncate">{t.title}</span><span className="text-xs text-muted-foreground">Open to approve or request revisions</span></button>)}
         </div>

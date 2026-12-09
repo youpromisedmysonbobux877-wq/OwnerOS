@@ -74,7 +74,7 @@ export function EntryEditDialog({ entry, create, onClose }: { entry: TimeEntry |
           <DialogDescription>Every change keeps the original times and your reason in the audit trail.</DialogDescription>
         </DialogHeader>
         {entry?.flagged && entry.flag_reason && <div className="rounded-lg bg-warning-soft px-3 py-2 text-[13px]"><span className="font-medium">Employee note:</span> {entry.flag_reason}</div>}
-        <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <form className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <Field label="Clock in"><Input type="datetime-local" value={inAt} onChange={(e) => setIn(e.target.value)} /></Field>
           <Field label="Clock out" hint="Leave empty if still working"><Input type="datetime-local" value={outAt} onChange={(e) => setOut(e.target.value)} /></Field>
           <Field label="Reason for change" className="sm:col-span-2"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Employee forgot to clock out; confirmed end time by message" className="min-h-16" /></Field>
@@ -196,7 +196,7 @@ export function TimesheetWeek({ employeeId, week, mode }: { employeeId: string; 
         )}
         <div className="divide-y rounded-xl border">
           {days.map((d) => (
-            <div key={d.date} className="grid gap-1 px-3 py-2.5 text-[13px] sm:grid-cols-[110px_1fr_80px] sm:items-start">
+            <div key={d.date} className="grid grid-cols-1 gap-1 px-3 py-2.5 text-[13px] sm:grid-cols-[110px_1fr_80px] sm:items-start">
               <div className="font-medium">{format(parseISO(d.date), "EEE, MMM d")}</div>
               <div className="grid gap-1">
                 {d.entries.length === 0 ? <span className="text-muted-foreground">—</span> : d.entries.map(({ entry, calc }) => (

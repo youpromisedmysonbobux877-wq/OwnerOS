@@ -71,7 +71,7 @@ export function EmployeeForm({ open, onOpenChange, employee }: { open: boolean; 
           <DialogDescription>Employees get their own portal for tasks, schedules, and the time clock.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Full name" error={errors.full_name}><Input value={v.full_name ?? ""} onChange={(e) => set("full_name", e.target.value)} autoFocus /></Field>
             <Field label="Job title"><Input value={v.title ?? ""} onChange={(e) => set("title", e.target.value)} /></Field>
             <Field label="Department"><Input value={v.department ?? ""} list="dept-list" onChange={(e) => set("department", e.target.value)} /><datalist id="dept-list">{depts.map((d) => <option key={d} value={d} />)}</datalist></Field>

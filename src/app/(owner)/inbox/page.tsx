@@ -156,7 +156,7 @@ export default function InboxPage() {
         })}
       </div>
       {loading ? <LoadingBlock /> : rows.length === 0 ? <EmptyState icon={InboxIcon} title={view === "action" ? "Nothing needs action" : "No emails here"} description={view === "action" ? "You're caught up." : undefined} /> : (
-        <div className="grid overflow-hidden rounded-xl border bg-card lg:h-[calc(100vh-260px)] lg:min-h-[520px] lg:grid-cols-[360px_1fr]">
+        <div className="grid grid-cols-1 overflow-hidden surface rounded-xl border lg:h-[calc(100vh-260px)] lg:min-h-[520px] lg:grid-cols-[360px_1fr]">
           <div className="divide-y overflow-y-auto border-b scrollbar-thin lg:border-b-0 lg:border-r">
             {rows.map((e) => (
               <button key={e.id} onClick={() => setSel(e.id)} className={cn("block w-full px-4 py-3 text-left transition hover:bg-accent/40", current?.id === e.id && "bg-accent/60")}>

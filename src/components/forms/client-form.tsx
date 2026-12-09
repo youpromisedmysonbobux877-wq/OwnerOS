@@ -75,7 +75,7 @@ export function ClientForm({ open, onOpenChange, client }: { open: boolean; onOp
           <DialogDescription>Contact details, relationship status, and notes.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Contact name" error={errors.name}>
               <Input value={v.name ?? ""} onChange={(e) => set("name", e.target.value)} autoFocus />
             </Field>

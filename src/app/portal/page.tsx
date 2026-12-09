@@ -39,7 +39,7 @@ export default function PortalHome() {
   return (
     <>
       <PageHeader eyebrow={format(now, "EEEE, MMMM d")} title={`${greeting(now)}${name ? `, ${name}` : ""}`} description={`Here's your day at ${business?.name ?? "work"}.`} />
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="grid min-w-0 content-start gap-4">
           <TimeClock employeeId={employeeId} />
           <SectionCard

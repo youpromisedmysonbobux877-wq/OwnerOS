@@ -34,7 +34,7 @@ function ProductivityAssistant() {
   return (
     <SectionCard title={<span className="inline-flex items-center gap-1.5"><Lightbulb className="size-4 text-brand" /> Productivity assistant</span>} description="Computed from your tasks. Ask OwnerOS AI for project plans or to break down a big objective." tag={<DemoTag />}
       action={<Button size="xs" variant="outline" asChild><Link href="/ai?q=Break%20my%20biggest%20project%20into%20smaller%20tasks%20and%20suggest%20who%20should%20own%20each"><Sparkles className="size-3" /> Plan with AI</Link></Button>}>
-      <div className="grid gap-5 text-[13px] md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 text-[13px] md:grid-cols-2 xl:grid-cols-4">
         <div><div className="mb-1.5 text-xs font-semibold text-muted-foreground">Today&apos;s priorities</div>{priorities.map((t, i) => <div key={t.id} className="truncate py-0.5">{i + 1}. {t.title}</div>)}</div>
         <div><div className="mb-1.5 text-xs font-semibold text-muted-foreground">Overdue</div>{overdue.length ? overdue.slice(0, 4).map((t) => <div key={t.id} className="truncate py-0.5 text-destructive">{t.title}</div>) : <div className="text-muted-foreground">None</div>}</div>
         <div><div className="mb-1.5 text-xs font-semibold text-muted-foreground">Bottlenecks</div>

@@ -124,7 +124,7 @@ export function DocumentForm({ open, onOpenChange, doc, defaults }: { open: bool
               <input type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => onFiles(e.target.files)} />
             </label>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Category" hint={!doc && files.length ? "Suggested from the file name — change if needed" : undefined}>
               <SimpleSelect value={v.category} onChange={(c) => set("category", c)} options={DOC_CATEGORIES.map((c) => ({ value: c, label: c }))} />
             </Field>

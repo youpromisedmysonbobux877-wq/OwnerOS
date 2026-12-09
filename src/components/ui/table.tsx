@@ -15,7 +15,7 @@ function TableBody(props: React.ComponentProps<"tbody">) {
   return <tbody className={cn("[&_tr:last-child]:border-0", props.className)} {...props} />;
 }
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
-  return <tr className={cn("border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted", className)} {...props} />;
+  return <tr className={cn("border-b transition-colors duration-200 hover:bg-accent data-[state=selected]:bg-muted", className)} {...props} />;
 }
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (

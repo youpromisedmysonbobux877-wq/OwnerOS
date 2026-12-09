@@ -38,7 +38,7 @@ function DealForm({ open, onOpenChange, deal, stage }: { open: boolean; onOpenCh
         <DialogHeader><DialogTitle>{deal ? "Edit deal" : "New deal"}</DialogTitle><DialogDescription>Track value, timing, and the next step.</DialogDescription></DialogHeader>
         <form className="grid gap-4" onSubmit={async (e) => { e.preventDefault(); if (!v.title?.trim()) return setErr("Name the deal."); if (await run(undefined)) onOpenChange(false); }}>
           <Field label="Deal name"><Input value={v.title ?? ""} onChange={(e) => set("title", e.target.value)} autoFocus /></Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Client / lead"><SimpleSelect value={v.client_id} allowNone="None" onChange={(c) => set("client_id", c)} options={clients.map((c) => ({ value: c.id, label: c.company ?? c.name }))} /></Field>
             <Field label="Stage"><SimpleSelect value={v.stage} onChange={(c) => set("stage", c)} options={stages.map((s) => ({ value: s, label: s }))} /></Field>
             <Field label="Deal value"><Input type="number" min={0} value={v.value ?? ""} onChange={(e) => set("value", e.target.value)} /></Field>
@@ -149,7 +149,7 @@ export function Pipeline({ onOpenClient }: { onOpenClient: (id: string) => void 
                       onDragStart={() => setDragId(d.id)}
                       onDragEnd={() => setDragId(null)}
                       onClick={() => setEditing(d)}
-                      className={cn("cursor-grab rounded-lg border bg-card p-3 shadow-xs transition hover:border-foreground/20 active:cursor-grabbing", dragId === d.id && "opacity-50")}
+                      className={cn("cursor-grab surface rounded-lg border p-3 surface-interactive active:cursor-grabbing", dragId === d.id && "opacity-50")}
                     >
                       <div className="text-[13px] font-medium leading-snug">{d.title}</div>
                       {c && <button onClick={(e) => { e.stopPropagation(); onOpenClient(c.id); }} className="mt-0.5 text-xs text-muted-foreground hover:underline">{c.company ?? c.name}</button>}

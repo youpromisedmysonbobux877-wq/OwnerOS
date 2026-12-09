@@ -151,7 +151,7 @@ export function TaskForm({ open, onOpenChange, task, defaults }: { open: boolean
               ))}
             </div>
           </Field>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Project">
               <SimpleSelect value={v.project_id} allowNone="No project" onChange={(c) => set("project_id", c)} options={projects.map((p) => ({ value: p.id, label: p.name }))} />
             </Field>

@@ -72,7 +72,7 @@ function ClientsInner() {
       />
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {CLIENT_STATUSES.map((s) => (
-          <button key={s.value} onClick={() => setStatus(status === s.value ? null : s.value)} className={cn("rounded-xl border bg-card p-3 text-left transition hover:border-foreground/20", status === s.value && "border-brand ring-2 ring-brand/15")}>
+          <button key={s.value} onClick={() => setStatus(status === s.value ? null : s.value)} className={cn("surface rounded-xl border p-3 text-left surface-interactive", status === s.value && "border-brand ring-2 ring-brand/15")}>
             <div className="text-[11px] text-muted-foreground">{s.label}s</div>
             <div className="text-lg font-semibold tabular">{counts[s.value]}</div>
           </button>

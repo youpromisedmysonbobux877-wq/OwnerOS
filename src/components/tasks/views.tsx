@@ -49,7 +49,7 @@ export function ListView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string
       {groups.filter((g) => g.items.length).map((g) => (
         <div key={g.label}>
           <div className={cn("mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground", g.label === "Overdue" && "text-destructive")}>{g.label} · {g.items.length}</div>
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="overflow-hidden surface rounded-xl border">
             {g.items.sort((a, b) => prioRank[a.priority] - prioRank[b.priority] || (a.due_date ?? "9").localeCompare(b.due_date ?? "9")).map((t) => <TaskRow key={t.id} t={t} onOpen={() => onOpen(t.id)} people={assigneesOf(t.id, assignments, employees)} />)}
           </div>
         </div>
@@ -80,7 +80,7 @@ export function KanbanView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: stri
                 const ds = taskDisplayStatus(t);
                 const people = assigneesOf(t.id, assignments, employees);
                 return (
-                  <div key={t.id} draggable onDragStart={() => setDrag(t.id)} onClick={() => onOpen(t.id)} className={cn("cursor-grab rounded-lg border bg-card p-3 shadow-xs transition hover:border-foreground/20", drag === t.id && "opacity-50")}>
+                  <div key={t.id} draggable onDragStart={() => setDrag(t.id)} onClick={() => onOpen(t.id)} className={cn("cursor-grab surface rounded-lg border p-3 surface-interactive", drag === t.id && "opacity-50")}>
                     <div className="text-[13px] font-medium leading-snug">{t.title}</div>
                     <div className="mt-1 truncate text-[11px] text-muted-foreground">{projects.find((p) => p.id === t.project_id)?.name ?? "No project"}</div>
                     <div className="mt-2.5 flex items-center justify-between">
@@ -112,7 +112,7 @@ export function CalendarView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: st
   const days: Date[] = [];
   for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div className="overflow-hidden surface rounded-xl border">
       <div className="flex items-center justify-between border-b px-4 py-2.5">
         <div className="text-sm font-semibold">{format(month, "MMMM yyyy")}</div>
         <div className="flex gap-1">
@@ -160,7 +160,7 @@ export function TimelineView({ projects, tasks, onEdit }: { projects: Project[];
   const months: Date[] = [];
   for (let m = startOfMonth(min); m <= max; m = addMonths(m, 1)) months.push(m);
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card scrollbar-thin">
+    <div className="overflow-x-auto surface rounded-xl border scrollbar-thin">
       <div className="min-w-[720px] p-4">
         <div className="relative mb-2 ml-56 h-5 text-[11px] text-muted-foreground">
           {months.map((m) => <span key={m.toISOString()} className="absolute" style={{ left: `${Math.max(0, (differenceInCalendarDays(m, min) / total) * 100)}%` }}>{format(m, "MMM yyyy")}</span>)}
@@ -196,11 +196,11 @@ export function ProjectsGrid({ projects, tasks, onEdit }: { projects: Project[];
   const clients = useTable("clients").data;
   const employees = useTable("employees").data;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {projects.map((p) => {
         const pr = projectProgress(p.id, tasks);
         return (
-          <button key={p.id} onClick={() => onEdit(p)} className="rounded-xl border bg-card p-4 text-left shadow-card transition hover:border-foreground/20">
+          <button key={p.id} onClick={() => onEdit(p)} className="surface rounded-xl border p-4 text-left surface-interactive">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0"><div className="truncate text-sm font-semibold">{p.name}</div><div className="text-xs text-muted-foreground">{clients.find((c) => c.id === p.client_id)?.company ?? "Internal"}</div></div>
               <Badge variant={p.status === "active" ? "success" : p.status === "on_hold" ? "warning" : "outline"} className="capitalize">{p.status.replace("_", " ")}</Badge>
@@ -222,14 +222,14 @@ export function ByEmployeeView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: 
   const assignments = useTable("task_assignments").data;
   const employees = useTable("employees").data.filter((e) => e.status !== "inactive");
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       {employees.map((e) => {
         const mine = tasks.filter((t) => assignments.some((a) => a.task_id === t.id && a.employee_id === e.id));
         const open = mine.filter((t) => t.status !== "completed");
         const overdue = mine.filter((t) => taskDisplayStatus(t) === "overdue");
         const hours = open.reduce((s, t) => s + (t.estimated_hours ?? 0), 0);
         return (
-          <div key={e.id} className="rounded-xl border bg-card">
+          <div key={e.id} className="surface rounded-xl border">
             <div className="flex items-center gap-3 border-b px-4 py-3">
               <Avatar name={e.full_name} size={30} />
               <div className="min-w-0 flex-1"><div className="text-[13px] font-semibold">{e.full_name}</div><div className="text-xs text-muted-foreground">{e.title}</div></div>

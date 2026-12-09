@@ -65,7 +65,7 @@ function RecordPayment({ invoice, onClose }: { invoice: Invoice | null; onClose:
           <DialogTitle>Record a payment for {invoice.number}</DialogTitle>
           <DialogDescription>Logs money you already received. OwnerOS never charges cards or moves funds.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <form className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <Field label="Amount received" hint={`Balance due ${formatMoney(bal, business?.currency)}`}><Input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus /></Field>
           <Field label="Date received"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           <Field label="Method" className="sm:col-span-2"><SimpleSelect value={method} onChange={setMethod} options={["Bank transfer", "ACH", "Card", "Check", "Cash", "Other"].map((m) => ({ value: m, label: m }))} /></Field>
@@ -178,11 +178,11 @@ export function InvoicesPanel() {
           ["Paid last 30 days", formatMoney(recentPaid, cur), "cash received"],
           ["Drafts", String(invoices.filter((i) => i.status === "draft").length), "not sent yet"],
         ].map(([l, v, s]) => (
-          <div key={l} className="rounded-xl border bg-card px-4 py-3"><div className="text-xs text-muted-foreground">{l}</div><div className="tabular mt-0.5 text-lg font-semibold">{v}</div><div className="text-xs text-muted-foreground">{s}</div></div>
+          <div key={l} className="surface rounded-xl border px-4 py-3"><div className="text-xs text-muted-foreground">{l}</div><div className="tabular mt-0.5 text-lg font-semibold">{v}</div><div className="text-xs text-muted-foreground">{s}</div></div>
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border bg-card p-0.5">
+        <div className="flex surface rounded-lg border p-0.5">
           {FILTERS.map((f) => <button key={f.id} onClick={() => setFilter(f.id)} className={cn("rounded-md px-2.5 py-1 text-[12.5px] font-medium text-muted-foreground transition", filter === f.id && "bg-secondary text-foreground")}>{f.label}</button>)}
         </div>
         <div className="relative min-w-48 flex-1 sm:max-w-64"><Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search invoices" className="h-8 pl-8" /></div>
@@ -192,7 +192,7 @@ export function InvoicesPanel() {
         </div>
       </div>
       {loading ? <LoadingBlock /> : rows.length === 0 ? <EmptyState title="No invoices here" description="Create an invoice or import them from a spreadsheet." /> : (
-        <div className="overflow-x-auto rounded-xl border bg-card scrollbar-thin">
+        <div className="overflow-x-auto surface rounded-xl border scrollbar-thin">
           <Table>
             <TableHeader><TableRow><TableHead>Invoice</TableHead><TableHead>Client</TableHead><TableHead>Issued</TableHead><TableHead>Due</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">Balance</TableHead><TableHead className="w-10" /></TableRow></TableHeader>
             <TableBody>

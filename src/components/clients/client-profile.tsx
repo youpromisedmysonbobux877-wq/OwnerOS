@@ -184,13 +184,13 @@ export function ClientProfile({ clientId, onClose }: { clientId: string | null; 
                   Business activity is <b>{trend.direction === "up" ? "increasing" : trend.direction === "down" ? "decreasing" : "steady"}</b>: {formatMoney(trend.recent, cur)} invoiced in the last 90 days vs {formatMoney(trend.prior, cur)} the 90 days before.
                 </div>
               )}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Detail label="Email" value={c.email} href={c.email ? `mailto:${c.email}` : undefined} icon={Mail} />
                 <Detail label="Phone" value={c.phone} href={c.phone ? `tel:${c.phone}` : undefined} icon={Phone} />
                 <Detail label="Website" value={c.website} href={c.website ?? undefined} icon={Globe} />
                 <Detail label="Next follow-up" value={c.next_follow_up ? format(parseISO(c.next_follow_up), "MMM d, yyyy") : null} />
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Upcoming meetings</div>
                   {upcoming.length ? upcoming.map((e) => <div key={e.id} className="text-[13px]">{format(parseISO(e.start_at), "EEE MMM d, h:mm a")} · {e.title}</div>) : <div className="text-[13px] text-muted-foreground">None scheduled</div>}

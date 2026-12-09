@@ -18,12 +18,12 @@ export default function MyProjectsPage() {
     <>
       <PageHeader title="My Projects" description="Projects you're part of, with your tasks in each." />
       {projects.length === 0 ? <EmptyState title="No projects yet" description="You'll see projects here once you're added to one." /> : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {projects.map((p) => {
             const prog = projectProgress(p.id, myTasks);
             const mine = myTasks.filter((t) => t.project_id === p.id);
             return (
-              <div key={p.id} className="rounded-xl border bg-card">
+              <div key={p.id} className="surface rounded-xl border">
                 <div className="border-b px-4 py-3">
                   <div className="flex items-center justify-between gap-2"><span className="text-[13.5px] font-semibold">{p.name}</span><Badge variant="outline" className="capitalize">{p.status.replace("_", " ")}</Badge></div>
                   {p.description && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{p.description}</p>}

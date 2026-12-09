@@ -74,7 +74,7 @@ export function InvoiceForm({ open, onOpenChange, invoice, defaultClientId }: { 
           <DialogTitle>{invoice ? `Edit ${invoice.number}` : "Create an invoice"}</DialogTitle>
           <DialogDescription>Invoices feed revenue, receivables, and client history automatically. OwnerOS records invoices; it never charges or moves money.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <Field label="Client" className="sm:col-span-2">
             <SimpleSelect value={v.client_id} onChange={(c) => set("client_id", c)} placeholder="Select client" options={clients.map((c) => ({ value: c.id, label: c.company ? `${c.company} — ${c.name}` : c.name }))} />
           </Field>
