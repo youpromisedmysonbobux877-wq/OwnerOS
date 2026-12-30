@@ -657,6 +657,70 @@ export interface AuditLog {
   created_at: string;
 }
 
+/** Opening periods per weekday ("0" = Sunday), as local HH:mm times in the page's time zone. */
+export type BookingHours = Record<string, { start: string; end: string }[]>;
+
+export interface BookingPage {
+  id: string;
+  business_id: string;
+  slug: string;
+  enabled: boolean;
+  title: string;
+  intro: string | null;
+  timezone: string;
+  hours: BookingHours;
+  blocked_dates: string[];
+  slot_step_minutes: number;
+  buffer_minutes: number;
+  min_notice_minutes: number;
+  max_days_ahead: number;
+  calendar_integration_id: string | null;
+  send_invites: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BookingService {
+  id: string;
+  business_id: string;
+  name: string;
+  description: string | null;
+  duration_minutes: number;
+  price_label: string | null;
+  location: string | null;
+  active: boolean;
+  position: number;
+  created_at: string;
+}
+
+export interface Booking {
+  id: string;
+  business_id: string;
+  service_id: string | null;
+  service_name: string;
+  client_id: string | null;
+  event_id: string | null;
+  name: string;
+  email: string;
+  phone: string | null;
+  notes: string | null;
+  start_at: string;
+  end_at: string;
+  location: string | null;
+  timezone: string;
+  status: "confirmed" | "cancelled";
+  cancelled_at: string | null;
+  cancelled_by: "client" | "business" | null;
+  manage_token: string;
+  calendar_integration_id: string | null;
+  external_event_id: string | null;
+  calendar_status: "none" | "pending" | "synced" | "removed" | "error";
+  calendar_error: string | null;
+  invited: boolean;
+  emailed: boolean;
+  created_at: string;
+}
+
 export interface Tables {
   locations: BusinessLocation;
   products: Product;
@@ -698,5 +762,8 @@ export interface Tables {
   competitors: Competitor;
   audit_logs: AuditLog;
   role_permissions: RolePermission;
+  booking_pages: BookingPage;
+  booking_services: BookingService;
+  bookings: Booking;
 }
 export type TableName = keyof Tables;

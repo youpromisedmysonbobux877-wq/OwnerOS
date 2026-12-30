@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Building2, LineChart, Sparkles, Users, Phone, Inbox, KanbanSquare, Briefcase, Activity,
-  Target, FolderLock, Telescope, FileBarChart, Settings, Plug, Clock, CalendarDays, ListChecks, FolderKanban, History, UserCircle, Timer,
+  Target, FolderLock, Telescope, FileBarChart, Settings, Plug, Clock, CalendarCheck2, CalendarDays, ListChecks, FolderKanban, History, UserCircle, Timer,
 } from "lucide-react";
 import type { Role } from "@/lib/types";
 
@@ -19,6 +19,7 @@ export const OWNER_NAV: NavItem[] = [
   { href: "/ai", label: "OwnerOS AI", icon: Sparkles, roles: ["owner", "manager"], group: "Command" },
   { href: "/clients", label: "Clients & Relationships", icon: Users, roles: ["owner", "manager"], group: "Relationships" },
   { href: "/quick-dial", label: "Quick Dial", icon: Phone, roles: ["owner", "manager"], group: "Relationships" },
+  { href: "/booking", label: "Online Booking", icon: CalendarCheck2, roles: ["owner", "manager"], group: "Relationships" },
   { href: "/inbox", label: "Inbox Highlights", icon: Inbox, roles: ["owner", "manager"], group: "Relationships" },
   { href: "/tasks", label: "Tasks & Projects", icon: KanbanSquare, roles: ["owner", "manager"], group: "Operations" },
   { href: "/team", label: "Team Operations", icon: Briefcase, roles: ["owner", "manager"], group: "Operations" },
