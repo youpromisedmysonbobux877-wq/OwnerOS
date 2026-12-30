@@ -92,7 +92,7 @@ export const INTEGRATIONS: IntegrationDef[] = [
     auth: "oauth2", scopes: ["https://www.googleapis.com/auth/calendar.events"], readOnly: false,
     env: [{ name: "GOOGLE_CLIENT_ID", note: "Same Google OAuth client as Gmail" }, { name: "GOOGLE_CLIENT_SECRET", note: "Server only" }],
     docs: "https://developers.google.com/workspace/calendar/api/auth",
-    capabilities: ["Syncs meetings from 30 days ago onward, incrementally", "Links meetings to clients by attendee email", "Creates events only after you confirm them"],
+    capabilities: ["Syncs meetings from 30 days ago onward, incrementally", "Links meetings to clients by attendee email", "Creates events after you confirm them, and for online bookings if you choose this calendar"],
     permissions: ["See and create events on your calendars (calendar.events)"],
   },
   {
@@ -101,7 +101,7 @@ export const INTEGRATIONS: IntegrationDef[] = [
     auth: "oauth2", scopes: ["offline_access", "User.Read", "Calendars.ReadWrite"], readOnly: false,
     env: [{ name: "MICROSOFT_CLIENT_ID", note: "Same Entra ID app as Outlook" }, { name: "MICROSOFT_CLIENT_SECRET", note: "Server only" }],
     docs: "https://learn.microsoft.com/graph/api/resources/calendar",
-    capabilities: ["Syncs meetings with calendar delta queries", "Links meetings to clients by attendee email", "Creates events only after you confirm them"],
+    capabilities: ["Syncs meetings with calendar delta queries", "Links meetings to clients by attendee email", "Creates events after you confirm them, and for online bookings if you choose this calendar"],
     permissions: ["Sign you in and read your basic profile (User.Read)", "Read and create calendar events (Calendars.ReadWrite)"],
   },
   {

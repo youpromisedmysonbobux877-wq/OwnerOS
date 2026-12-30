@@ -22,7 +22,8 @@ select pg_temp.expect('row-level security is on for every public table', count(*
 select pg_temp.expect('the server can use every table', count(*), 0::bigint) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'
   and not (has_table_privilege('service_role', oid, 'select') and has_table_privilege('service_role', oid, 'insert') and has_table_privilege('service_role', oid, 'update') and has_table_privilege('service_role', oid, 'delete'));
 select pg_temp.expect('visitors can use no table', count(*), 0::bigint) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and has_table_privilege('anon', oid, 'select, insert, update, delete');
-select pg_temp.expect('only secret tables are closed to signed-in people', string_agg(relname::text, ',' order by relname), 'ai_provider_secrets,integration_tokens') from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not has_table_privilege('authenticated', oid, 'select');
+select pg_temp.expect('stored credentials are closed to signed-in people', count(*), 0::bigint) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname ~ '(secret|token)' and has_table_privilege('authenticated', oid, 'select, insert, update, delete');
+select pg_temp.expect('signed-in people can reach every other table', string_agg(relname::text, ','), null) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname !~ '(secret|token)' and not has_table_privilege('authenticated', oid, 'select');
 
 insert into auth.users values
   ('11111111-1111-1111-1111-111111111111','owner@x.test','{}'), ('22222222-2222-2222-2222-222222222222','eve@x.test','{}'),

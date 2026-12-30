@@ -13,7 +13,7 @@ With no environment variables it runs in **demo mode**: a fictional agency ("Hal
 
 ## Go live
 
-1. Create a Supabase project. Run `supabase/migrations/0001_schema.sql`, `0002_security.sql`, then `0003_ai_providers_and_connectors.sql` (SQL editor or `supabase db push`).
+1. Create a Supabase project. Run `supabase/migrations/0001_schema.sql`, `0002_security.sql`, `0003_ai_providers_and_connectors.sql`, then the remaining files in number order (SQL editor or `supabase db push`).
 2. Copy `.env.example` to `.env.local` and fill in the Supabase values, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY` and `APP_URL`.
 3. In Supabase Auth, add `{APP_URL}/update-password` as a redirect URL (password resets and invites).
 4. Deploy (Vercel works out of the box). Set the same variables there.
@@ -25,7 +25,7 @@ With no environment variables it runs in **demo mode**: a fictional agency ("Hal
 | Area | Pages |
 |---|---|
 | Command | Overview dashboard, daily briefing, My Business, Financials (overview, analytics, forecast, invoices, expenses, reports, data sources), OwnerOS AI |
-| Relationships | Clients & pipeline, Quick Dial, Inbox highlights |
+| Relationships | Clients & pipeline, Quick Dial, Online booking, Inbox highlights |
 | Operations | Tasks & projects, Team operations (directory, delegation, time, timesheets, workforce analytics, audit log, policies), Team pulse |
 | Growth | Goals, Business Vault, Growth intelligence, Reports |
 | Employee portal | Home, my tasks, projects, schedule, time clock, timesheets, activity, profile |
@@ -54,7 +54,7 @@ Each owner or manager connects their own API key in Integrations or Settings →
 | Integration | Status | Access | Credentials |
 |---|---|---|---|
 | Gmail | syncs | read mail (incremental), create drafts | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
-| Google Calendar | syncs | events; creates events only after confirmation | same |
+| Google Calendar | syncs | events; creates events after confirmation, and for online bookings when chosen as the booking calendar | same |
 | Google Drive | syncs | read-only files (`drive.readonly` is a restricted scope: Google verification needed for public use) | same |
 | Google Docs | syncs | read docs; creates a doc only after confirmation | same |
 | Google Sheets | syncs | read sheets; appends rows only after confirmation | same |
@@ -72,12 +72,24 @@ Sync runs on connect, on demand ("Sync now"), when the Integrations page or the 
 
 Several accounts per service are supported. Synced content is visible to the owner and to the person who connected the account; managers see it only if it's shared. Per account, AI access can be switched off.
 
+## Online booking
+
+Owners set up a public page under **Online Booking** (services, opening hours, days off, notice, gaps). Clients open `{APP_URL}/book/{address}`, pick a free time and leave their details. In demo mode, try it at `/book/demo`.
+
+- Each booking is saved with an event on the OwnerOS calendar, a client record (matched by exact email, otherwise a new lead) and a notification, in one database transaction. A lock per business means two people can't get the same time.
+- If the owner picks a connected Google or Microsoft calendar, its live events block times and each booking is added to it. If that calendar needs reconnecting, times come from its last sync, the owner sees a warning, and affected bookings show "Try again".
+- **Confirmations:** the one email sent without a person approving it is the booking confirmation, and the owner can switch it off. It goes out as a calendar invitation from the connected calendar, or through the shared email helper (`RESEND_API_KEY`, `EMAIL_FROM`) when there is no invitation. With neither, the client is told that no email was sent.
+- Clients cancel with their private link (`/book/manage/{token}`); the event is removed from both calendars.
+- Changes made to a booking directly in Google or Microsoft don't update the booking in OwnerOS.
+- Nothing new to configure: it uses `APP_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY` and the Google/Microsoft credentials above. Migration: `0008_online_booking.sql`.
+
 ## Tests
 
 ```bash
 npm test                      # unit tests (crypto, connectors, sync, provider errors)
 # database permissions (needs Postgres): apply supabase/tests/supabase_stub.sql + migrations, then
 psql -v ON_ERROR_STOP=1 -f supabase/tests/integrations_rls.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/booking_and_grants.sql   # on a fresh database
 ```
 
 ## Stack
