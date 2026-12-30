@@ -2,6 +2,7 @@ import type { DataAdapter, NewRow, Row, ClockResult } from "./adapter";
 import type { TableName, Tables, TimeEntry, BreakRecord, Role } from "../types";
 import { buildDemoData } from "./seed";
 import { uid } from "../utils";
+import { runAutomation, runMatchingAutomations } from "../automations";
 
 type Db = { [K in TableName]: Tables[K][] };
 const KEY = "owneros-demo-v2";
@@ -88,6 +89,7 @@ export class DemoAdapter implements DataAdapter {
   async insert<T extends TableName>(table: T, businessId: string, row: NewRow<T>): Promise<Row<T>> {
     const full = { id: uid(), created_at: new Date().toISOString(), ...row, business_id: businessId } as unknown as Row<T>;
     (this.db[table] as Row<T>[]).unshift(full);
+    runMatchingAutomations(this.db, table, null, full);
     this.persist();
     return this.tick(full);
   }
@@ -110,6 +112,7 @@ export class DemoAdapter implements DataAdapter {
     const before = rows[i];
     const after = { ...before, ...patch, id: before.id, business_id: (before as { business_id: string }).business_id };
     rows[i] = after;
+    runMatchingAutomations(this.db, table, before, after);
     if (table === "time_entries" && (patch as Partial<TimeEntry>).edit_reason) {
       this.db.audit_logs.unshift({
         id: uid(),
@@ -132,6 +135,7 @@ export class DemoAdapter implements DataAdapter {
     const rows = this.db[table] as { id: string }[];
     const i = rows.findIndex((r) => r.id === id);
     if (i >= 0) rows.splice(i, 1);
+    if (table === "automations") this.db.automation_runs = this.db.automation_runs.filter((r) => r.automation_id !== id);
     if (table === "tasks") this.db.task_assignments = this.db.task_assignments.filter((a) => a.task_id !== id);
     this.persist();
     return this.tick(undefined);
@@ -185,6 +189,16 @@ export class DemoAdapter implements DataAdapter {
     e.flag_reason = reason.slice(0, 1000);
     const emp = this.db.employees.find((x) => x.id === e.employee_id);
     this.db.notifications.unshift({ id: uid(), business_id: businessId, user_id: null, employee_id: null, kind: "time_flag", title: `${emp?.full_name ?? "An employee"} flagged a time entry`, body: reason.slice(0, 200), link: "/team?tab=timesheets", read: false, created_at: new Date().toISOString() });
+    this.persist();
+    return this.tick(undefined);
+  }
+
+  async retryAutomation(runId: string): Promise<void> {
+    const run = this.db.automation_runs.find((r) => r.id === runId && r.status !== "done");
+    const automation = this.db.automations.find((a) => a.id === run?.automation_id);
+    if (!run || !automation) throw new Error("That run can't be retried");
+    this.db.automation_runs = this.db.automation_runs.filter((r) => r.id !== runId);
+    runAutomation(this.db, automation, run.record_id);
     this.persist();
     return this.tick(undefined);
   }

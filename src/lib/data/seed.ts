@@ -720,6 +720,8 @@ export function buildDemoData(): Db {
     ai_recommendations: [],
     competitors,
     audit_logs: [],
+    automations: [],
+    automation_runs: [],
     role_permissions: [{ ...base, id: id("rp"), role: "manager" as const, permission: "approve_timesheets", allowed: true }],
   };
 }
