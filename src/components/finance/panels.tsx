@@ -24,7 +24,12 @@ function useCur() {
 
 function Source() {
   const { mode } = useSession();
-  return <SourceBadge source={mode === "demo" ? "demo" : "manual"} />;
+  const { invoices, expenses, records } = useFinance();
+  if (mode === "demo") return <SourceBadge source="demo" />;
+  const rows: { source: string }[] = [...invoices, ...expenses, ...records];
+  const synced = rows.some((r) => r.source === "connected");
+  const entered = !synced || rows.some((r) => r.source !== "connected");
+  return <span className="inline-flex flex-wrap gap-1">{synced && <SourceBadge source="connected" />}{entered && <SourceBadge source="manual" />}</span>;
 }
 
 /* ───────────────────────── Overview ───────────────────────── */
@@ -40,7 +45,7 @@ export function OverviewPanel() {
         <StatCard loading={loading} label="Expenses · last month" icon={Receipt} value={formatMoney(s.lastMonthExpenses, cur, true)} delta={s.monthExpenseChange} invert deltaLabel="vs prior month" />
         <StatCard loading={loading} label="Net profit · last month" icon={PiggyBank} value={formatMoney(s.monthProfit, cur, true)} hint={s.monthMargin == null ? undefined : `${formatPercent(s.monthMargin, 1)} margin`} />
         <StatCard loading={loading} label="Profit margin · 12 months" icon={Percent} value={s.margin12 == null ? "—" : formatPercent(s.margin12, 1)} />
-        <StatCard loading={loading} label="Cash balance" icon={Landmark} value={s.cashBalance == null ? "Not connected" : formatMoney(s.cashBalance, cur, true)} hint={s.cashBalance == null ? "Connect a bank or import balances" : s.cashBalanceSource === "connected" ? "from your bank" : "latest recorded"} />
+        <StatCard loading={loading} label="Cash balance" icon={Landmark} value={s.cashBalance == null ? "Not connected" : formatMoney(s.cashBalance, cur, true)} hint={s.cashBalance == null ? "Connect a bank or import balances" : s.cashBalanceFrom === "bank" ? "from your bank" : s.cashBalanceFrom === "books" ? "from your accounting software" : "latest recorded"} />
         <StatCard loading={loading} label="Accounts receivable" icon={FileWarning} value={formatMoney(s.receivable, cur, true)} hint={`${formatMoney(s.overdueAmount, cur, true)} overdue`} />
         <StatCard loading={loading} label="Accounts payable" icon={CreditCard} value={s.payable == null ? "—" : formatMoney(s.payable, cur, true)} hint={s.payable == null ? "Import or connect accounting" : "latest recorded"} />
       </div>

@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { useSession } from "@/lib/session";
+import { FINANCE_TABLES, isFinance, useBankLink } from "@/lib/bank-link";
+import { useApi } from "@/lib/api-client";
 import { useStore, useTable } from "@/lib/data/store";
 import { INTEGRATIONS, LEGACY_CONNECTION_IDS, type IntegrationDef } from "@/lib/integrations";
 import Link from "next/link";
@@ -24,10 +26,14 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
   const groups = Array.from(new Set(defs.map((d) => d.category)));
   const isOwner = role === "owner";
 
+  const openBank = useBankLink();
+  const api = useApi();
+
   const connect = async (d: IntegrationDef) => {
     if (mode === "demo") { setInfo(d); return; }
     setBusy(d.id);
     try {
+      if (d.auth === "link") { if ((await openBank(rows.find((r) => r.provider === d.id && r.status === "expired")?.id)).missing) setInfo(d); return; }
       const token = await accessToken();
       const res = await fetch(`/api/integrations/${d.id}/connect`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "X-Business-Id": business?.id ?? "" } });
       const body = await res.json().catch(() => ({}));
@@ -39,14 +45,25 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
     }
   };
 
+  const sync = async (d: IntegrationDef) => {
+    setBusy(d.id);
+    try {
+      for (const r of rows.filter((x) => x.provider === d.id && x.status === "connected")) {
+        const res = await api<{ status?: string }>("/api/integrations/sync", { body: { integrationId: r.id } });
+        if (!res.ok || res.body.status === "error") toast.error(res.body.error ?? "Sync failed."); else if (res.body.status === "skipped") toast.info(res.body.error ?? "Nothing to sync."); else toast.success(`${r.account_label ?? d.name} is up to date.`);
+      }
+      await store.refresh(...(isFinance(d.id) ? FINANCE_TABLES : ["integrations"] as const));
+    } finally { setBusy(null); }
+  };
+
   const disconnect = async (d: IntegrationDef) => {
-    const row = rows.find((r) => r.provider === d.id);
+    const row = rows.find((r) => r.provider === d.id && r.status !== "disconnected") ?? rows.find((r) => r.provider === d.id);
     if (!row) return;
     if (mode === "live") {
-      const token = await accessToken();
-      const res = await fetch(`/api/integrations/${d.id}/disconnect`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "X-Business-Id": business?.id ?? "" } });
+      // With several banks connected, only the one shown here is disconnected.
+      const res = await api(`/api/integrations/${d.id}/disconnect`, { body: isFinance(d.id) ? { integrationId: row.id } : {} });
       if (!res.ok) return void toast.error("Couldn't disconnect. Try again.");
-      await store.refresh("integrations");
+      await store.refresh(...(isFinance(d.id) ? FINANCE_TABLES : ["integrations"] as const));
     } else {
       await store.update("integrations", row.id, { status: "disconnected" });
     }
@@ -88,7 +105,7 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
                     <div className="mt-3 flex flex-wrap gap-2">
                       {connected ? (
                         <>
-                          {mode === "live" && <Button size="xs" variant="outline" onClick={() => toast.info("Sync runs automatically every few hours once connected.")}><RefreshCw className="size-3" /> Sync</Button>}
+                          {mode === "live" && d.availability === "available" && <Button size="xs" variant="outline" disabled={busy === d.id} onClick={() => sync(d)}><RefreshCw className="size-3" /> {busy === d.id ? "Syncing…" : "Sync"}</Button>}
                           {isOwner && <ConfirmDialog trigger={<Button size="xs" variant="ghost"><Unplug className="size-3" /> Disconnect</Button>} title={`Disconnect ${d.name}?`} description="OwnerOS will delete its stored access token. Data already imported stays, labeled as previously synced." confirmLabel="Disconnect" destructive onConfirm={() => disconnect(d)} />}
                         </>
                       ) : (
@@ -125,7 +142,7 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
                   <ul className="grid gap-1.5">
                     {info.env.map((e) => <li key={e.name} className="flex flex-wrap items-baseline gap-2"><code className="rounded bg-secondary px-1.5 py-0.5 text-[11px]">{e.name}</code><span className="text-xs text-muted-foreground">{e.note}</span></li>)}
                   </ul>
-                  <p className="mt-2 text-xs text-muted-foreground">Redirect URL to register with the provider: <code className="rounded bg-secondary px-1 text-[11px]">{"<your site>"}/api/integrations/{info.id}/callback</code></p>
+                  {info.auth === "oauth2" && <p className="mt-2 text-xs text-muted-foreground">Redirect URL to register with the provider: <code className="rounded bg-secondary px-1 text-[11px]">{"<your site>"}/api/integrations/{info.id}/callback</code></p>}
                 </div>
               </div>
               <DialogFooter>

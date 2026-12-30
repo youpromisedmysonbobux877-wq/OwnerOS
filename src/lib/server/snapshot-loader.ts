@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildSnapshot } from "../ai/snapshot";
 import { SNAPSHOT_TABLES, type InsightInputTables } from "../ai/types";
+import { readAll } from "../data/paged";
 import { DEFAULT_SETTINGS } from "../data/seed";
 import type { Business, Role } from "../types";
 
@@ -9,8 +10,8 @@ import type { Business, Role } from "../types";
 export async function loadSnapshot(sb: SupabaseClient, business: Business, role: Role) {
   const entries = await Promise.all(
     Object.entries(SNAPSHOT_TABLES).map(async ([key, table]) => {
-      const { data } = await sb.from(table).select("*").eq("business_id", business.id).limit(2000);
-      return [key, data ?? []] as const; // tables a role can't read simply come back empty
+      const data = await readAll((a, b) => sb.from(table).select("*").eq("business_id", business.id).order("id").range(a, b), 20_000).catch(() => []);
+      return [key, data] as const; // tables a role can't read simply come back empty
     }),
   );
   const tables = Object.fromEntries(entries) as unknown as InsightInputTables;

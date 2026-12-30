@@ -14,6 +14,8 @@ export interface IntegrationRow {
   sync_cursor: Record<string, unknown>;
   last_synced_at: string | null;
   webhook: Record<string, unknown>;
+  /** Bank accounts only: count spending as expenses. */
+  import_expenses?: boolean;
 }
 
 export interface ClientRef { id: string; name: string; company: string | null; email: string | null }
@@ -66,7 +68,7 @@ export interface ReadResult { title: string; mime: string; text: string; truncat
 
 export interface Connector {
   /** Which account was connected (so several accounts of one service can coexist). */
-  identity(token: string): Promise<Identity>;
+  identity(token: string, hint?: { realmId?: string | null }): Promise<Identity>;
   sync(ctx: SyncContext): Promise<SyncResult>;
   /** Reads one synced item's content on demand (files, sheets, chats). */
   read?(token: string, item: { external_id: string; kind: string; mime_type: string | null; title: string; url: string | null; data: Record<string, unknown> }): Promise<ReadResult>;

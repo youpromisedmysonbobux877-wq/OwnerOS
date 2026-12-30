@@ -5,12 +5,39 @@ import { signValue } from "./crypto";
 import { appOrigin, getAccessTokenFor, markExpired, ReconnectRequired } from "./oauth";
 import { ProviderError, classifyEmail, matchClient, type ClientRef, type Connector, type EmailInput, type IntegrationRow, type ItemInput, type SyncContext } from "./connectors/types";
 import { gmail, googleCalendar, googleDocs, googleDrive, googleSheets, googleStopChannel, googleWatch } from "./connectors/google";
+import { pullPlaid } from "./connectors/plaid";
+import { pullQuickbooks, quickbooksIdentity } from "./connectors/quickbooks";
+import { pullXero, xeroIdentity } from "./connectors/xero";
+import { applyAccounting, applyBank } from "./finance-sync";
 import { excel, graphSubscribe, graphUnsubscribe, microsoftCalendar, onedrive, outlook, teams } from "./connectors/microsoft";
+
+const quickbooks: Connector = {
+  identity: (token, hint) => quickbooksIdentity(token, hint?.realmId),
+  async sync({ integration, token }) {
+    const { batch, cursor } = await pullQuickbooks(token, integration.account_key, integration.sync_cursor ?? {});
+    return { ...(await applyAccounting(adminClient(), integration, batch)), cursor };
+  },
+};
+const xero: Connector = {
+  identity: xeroIdentity,
+  async sync({ integration, token }) {
+    const { batch, cursor } = await pullXero(token, integration.account_key, integration.sync_cursor ?? {});
+    return { ...(await applyAccounting(adminClient(), integration, batch)), cursor };
+  },
+};
+/** Banks connect through Plaid's own window (api/integrations/bank), which already knows which bank it is. */
+const plaid: Connector = {
+  identity: async () => { throw new ProviderError(400, "Banks connect through Plaid's own window.", "unsupported"); },
+  async sync({ integration, token }) {
+    const pull = await pullPlaid(token, integration.sync_cursor ?? {});
+    return { ...(await applyBank(adminClient(), integration, pull)), cursor: { cursor: pull.cursor }, more: !pull.ready };
+  },
+};
 
 /** Every service OwnerOS can actually sync. Connectors not listed here connect securely but import nothing yet. */
 export const CONNECTORS: Record<string, Connector> = {
   gmail, google_calendar: googleCalendar, google_drive: googleDrive, google_docs: googleDocs, google_sheets: googleSheets,
-  outlook, microsoft_calendar: microsoftCalendar, onedrive, excel, teams,
+  outlook, microsoft_calendar: microsoftCalendar, onedrive, excel, teams, quickbooks, xero, plaid,
 };
 
 export type SyncTrigger = "initial" | "scheduled" | "manual" | "webhook" | "retry";
@@ -129,10 +156,10 @@ export async function runSync(integrationId: string, trigger: SyncTrigger, origi
 }
 
 /** Syncs the business's accounts that haven't synced recently (used when someone opens a page or asks the AI). */
-export async function syncStale(businessId: string, maxAgeMs: number, budgetMs: number, origin?: string, onlyIds?: string[]) {
+export async function syncStale(businessId: string, maxAgeMs: number, budgetMs: number, origin?: string, onlyIds?: string[], providers = Object.keys(CONNECTORS)) {
   const admin = adminClient();
   const cutoff = new Date(Date.now() - maxAgeMs).toISOString();
-  let q = admin.from("integrations").select("id, provider, last_synced_at").eq("business_id", businessId).eq("status", "connected").in("provider", Object.keys(CONNECTORS))
+  let q = admin.from("integrations").select("id, provider, last_synced_at").eq("business_id", businessId).eq("status", "connected").in("provider", providers)
     .or(`last_synced_at.is.null,last_synced_at.lt.${cutoff}`);
   if (onlyIds?.length) q = q.in("id", onlyIds);
   const { data } = await q;
