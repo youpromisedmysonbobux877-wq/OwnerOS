@@ -43,6 +43,7 @@ alter table public.automation_runs force row level security;
 -- New Supabase projects no longer expose new tables automatically, so access is granted explicitly.
 grant select, insert, update, delete on public.automations to authenticated;
 grant select on public.automation_runs to authenticated;
+grant select, insert, update, delete on public.automations, public.automation_runs to service_role;
 
 -- Only the owner sets automations up, because they can create invoices. Managers may see which ones exist.
 create policy "owner manages automations" on public.automations for all using (public.is_owner(business_id)) with check (public.is_owner(business_id));

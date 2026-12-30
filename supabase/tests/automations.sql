@@ -132,4 +132,6 @@ select pg_temp.expect('nothing written to the other business', (select count(*) 
 -- Service role (e.g. a payment webhook) also starts automations
 update public.invoices set status = 'paid' where number = 'INV-1041';
 select pg_temp.expect('background changes count too', (select count(*) from public.tasks where title = 'Thank the client for INV-1041'), 1::bigint);
+select pg_temp.expect('server role can use both tables', (select bool_and(has_table_privilege('service_role', t, 'select, insert, update, delete')) from unnest(array['public.automations','public.automation_runs']) t), true);
+select pg_temp.expect('browser role cannot write run history', has_table_privilege('authenticated', 'public.automation_runs', 'insert'), false);
 select 'AUTOMATIONS_OK';
