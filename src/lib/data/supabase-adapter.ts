@@ -80,6 +80,11 @@ export class SupabaseAdapter implements DataAdapter {
     if (error) throw new Error(error.message);
   }
 
+  async retryAutomation(runId: string): Promise<void> {
+    const { error } = await this.sb.rpc("retry_automation_run", { p_run: runId });
+    if (error) throw new Error(error.message);
+  }
+
   async uploadFile(businessId: string, file: File, folder: string): Promise<string> {
     const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = `${businessId}/${folder}/${crypto.randomUUID()}-${safe}`;

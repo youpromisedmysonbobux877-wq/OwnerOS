@@ -2,6 +2,7 @@
 import * as React from "react";
 import type { DataAdapter, NewRow, Row } from "./adapter";
 import type { TableName } from "../types";
+import { TRIGGER_TABLE } from "../automations";
 
 type Listener = () => void;
 interface Slot<T> {
@@ -78,6 +79,7 @@ export class DataStore {
   async insert<T extends TableName>(t: T, row: NewRow<T>): Promise<Row<T>> {
     const created = await this.adapter.insert(t, this.businessId, row);
     this.setData(t, (rows) => [created, ...rows]);
+    await this.showAutomationResults(t);
     return created;
   }
 
@@ -95,6 +97,7 @@ export class DataStore {
       const updated = await this.adapter.update(t, id, patch);
       this.setData(t, (rows) => rows.map((r) => ((r as { id: string }).id === id ? updated : r)));
       if (t === "time_entries") void this.load("audit_logs", true);
+      await this.showAutomationResults(t);
       return updated;
     } catch (e) {
       this.slots.set(t, { ...this.slot(t), data: prev });
@@ -107,6 +110,25 @@ export class DataStore {
     await this.adapter.remove(t, id);
     this.setData(t, (rows) => rows.filter((r) => (r as { id: string }).id !== id));
     if (t === "tasks") void this.load("task_assignments", true);
+    if (t === "automations") void this.load("automation_runs", true);
+  }
+
+  /** Automations run next to the data (in the database when live), so reload what one may have just changed. */
+  private async showAutomationResults(t: TableName) {
+    if (!Object.values(TRIGGER_TABLE).includes(t)) return;
+    await this.load("automations");
+    if (!this.get("automations").some((a) => a.enabled && TRIGGER_TABLE[a.trigger_type] === t)) return;
+    await this.refreshAutomationResults();
+  }
+
+  private refreshAutomationResults() {
+    const touched: TableName[] = ["automation_runs", "projects", "tasks", "task_assignments", "invoices", "clients", "notifications"];
+    return this.refresh(...touched.filter((x) => x === "automation_runs" || this.slot(x).data));
+  }
+
+  async retryAutomation(runId: string) {
+    await this.adapter.retryAutomation(runId);
+    await this.refreshAutomationResults();
   }
 
   /** Clock actions run server-side in live mode (server timestamps, one active session per employee). */

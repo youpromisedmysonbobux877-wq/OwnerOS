@@ -830,6 +830,52 @@ export interface Booking {
   created_at: string;
 }
 
+export type AutomationTrigger = "deal_stage" | "client_status" | "project_completed" | "invoice_paid" | "employee_added";
+
+export interface AutomationTask {
+  title: string;
+  due_days: number | null;
+  priority: Priority;
+  assignee_id: string | null;
+}
+
+export type AutomationAction =
+  | { type: "create_project"; name: string; due_days: number | null }
+  | { type: "create_tasks"; tasks: AutomationTask[] }
+  | { type: "create_invoice"; percent: number; due_days: number }
+  | { type: "update_client"; status: ClientStatus }
+  | { type: "notify"; message: string };
+
+export interface Automation {
+  id: string;
+  business_id: string;
+  name: string;
+  enabled: boolean;
+  trigger_type: AutomationTrigger;
+  trigger_config: { stage?: string; status?: ClientStatus };
+  actions: AutomationAction[];
+  created_at: string;
+}
+
+export interface AutomationResult {
+  type: "project" | "task" | "invoice" | "client" | "notification" | "skipped";
+  id?: string;
+  label: string;
+}
+
+/** Written only by the automation engine (migration 0009), never by the browser. */
+export interface AutomationRun {
+  id: string;
+  business_id: string;
+  automation_id: string;
+  record_id: string;
+  record_label: string;
+  status: "done" | "skipped" | "failed";
+  results: AutomationResult[];
+  error: string | null;
+  created_at: string;
+}
+
 export interface Tables {
   locations: BusinessLocation;
   products: Product;
@@ -880,5 +926,7 @@ export interface Tables {
   booking_pages: BookingPage;
   booking_services: BookingService;
   bookings: Booking;
+  automations: Automation;
+  automation_runs: AutomationRun;
 }
 export type TableName = keyof Tables;

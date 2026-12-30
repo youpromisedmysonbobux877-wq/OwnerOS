@@ -27,7 +27,7 @@ With no environment variables it runs in **demo mode**: a fictional agency ("Hal
 |---|---|
 | Command | Overview dashboard, daily briefing, My Business, Financials (overview, analytics, forecast, invoices, expenses, reports, data sources), OwnerOS AI |
 | Relationships | Clients & pipeline, Quick Dial, Online booking, Inbox highlights |
-| Operations | Tasks & projects, Team operations (directory, delegation, time, timesheets, workforce analytics, audit log, policies), Team pulse |
+| Operations | Tasks & projects, Team operations (directory, delegation, time, timesheets, workforce analytics, audit log, policies), Team pulse, Automations |
 | Growth | Goals, Business Vault, Growth intelligence, Reports |
 | Employee portal | Home, my tasks, projects, schedule, time clock, timesheets, activity, profile |
 
@@ -51,6 +51,12 @@ Each client can get a private page at `/client` to view and pay invoices, approv
 - **Clients see:** sent, partly paid and paid invoices, sent and answered quotes, shared files and messages. They don't see drafts, void invoices, invoice notes, or any CRM notes, tags or deals.
 - **Who does what:** only the owner can invite people and manage quotes, because both reveal prices. Managers can message and share files.
 - **Quotes:** only the client can approve one. Editing a sent quote starts a new version, and an approved quote is locked.
+
+## Automations
+
+Owners turn these on under **Automations**: when a deal reaches a stage, a client changes status, a project is completed, an invoice is paid, or someone joins the team, OwnerOS can create a project, add tasks, draft an invoice, update the client's status, or post a notification.
+
+Live workspaces run them inside Postgres (`0009_automations.sql`), so they need no environment variables or background jobs and also react to changes made by webhooks and syncs. The demo runs the same rules in the browser (`src/lib/automations.ts`); change both together. All steps of an automation succeed or none are kept, each runs once per record, multi-row imports are ignored, and automations never start each other, send email or move money.
 
 ## Integrations
 
@@ -136,6 +142,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/client_portal_rls.sql   # on a fresh d
 psql -v ON_ERROR_STOP=1 -f supabase/tests/bank_accounting_rls.sql   # on its own fresh database
 psql -v ON_ERROR_STOP=1 -f supabase/tests/weekly_summary_rls.sql   # on a fresh database
 psql -v ON_ERROR_STOP=1 -f supabase/tests/booking_and_grants.sql   # on a fresh database
+psql -v ON_ERROR_STOP=1 -f supabase/tests/automations.sql          # in its own fresh database
 ```
 
 ## Stack

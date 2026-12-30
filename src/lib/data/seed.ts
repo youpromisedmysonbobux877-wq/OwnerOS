@@ -763,6 +763,8 @@ export function buildDemoData(): Db {
       { ...base, id: "cm-3", client_id: "c-northwind", from_client: true, author_name: "Olivia Bennett", body: "Thanks! I've added our updated logo files. Could testing start before the end of next month?", read_at: null, created_at: iso(subDays(now, 1)) },
       { ...base, id: "cm-2", client_id: "c-northwind", from_client: false, author_name: "Alex Morgan", body: "Hi Olivia, I've sent over the quote for the patient portal redesign. Happy to walk you through it.", read_at: iso(subDays(now, 2)), created_at: iso(subDays(now, 3)) },
     ],
+    automations: [],
+    automation_runs: [],
     role_permissions: [{ ...base, id: id("rp"), role: "manager" as const, permission: "approve_timesheets", allowed: true }],
     booking_pages,
     booking_services,

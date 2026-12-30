@@ -70,6 +70,7 @@ const MATRIX: [string, boolean, boolean, boolean][] = [
   ["Connect accounts and manage integrations", true, false, false],
   ["Edit business profile and settings", true, false, false],
   ["See the audit trail", true, false, false],
+  ["Set up automations", true, false, false],
   ["Manage clients, deals, and contacts", true, true, false],
   ["Assign tasks and manage projects", true, true, false],
   ["Add and edit employees", true, true, false],
@@ -163,7 +164,7 @@ function NotificationsTab() {
   );
 }
 
-const EXPORT_TABLES: TableName[] = ["clients", "deals", "contacts", "invoices", "payments", "expenses", "financial_records", "projects", "tasks", "employees", "time_entries", "timesheets", "goals", "milestones", "documents", "vendors", "products"];
+const EXPORT_TABLES: TableName[] = ["clients", "deals", "contacts", "invoices", "payments", "expenses", "financial_records", "projects", "tasks", "employees", "time_entries", "timesheets", "goals", "milestones", "documents", "vendors", "products", "automations"];
 
 function DataTab() {
   const { mode, role, business } = useSession();

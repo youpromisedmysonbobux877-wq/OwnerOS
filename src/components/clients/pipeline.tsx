@@ -16,7 +16,9 @@ import { formatMoney, cn } from "@/lib/utils";
 
 export function usePipelineStages() {
   const { business } = useSession();
-  return business?.settings.pipeline_stages?.length ? business.settings.pipeline_stages : [...DEAL_STAGES];
+  const custom = business?.settings.pipeline_stages;
+  // Same array between renders: the forms below reset whenever it changes, which used to wipe what was typed.
+  return React.useMemo<string[]>(() => (custom?.length ? custom : [...DEAL_STAGES]), [custom]);
 }
 
 function DealForm({ open, onOpenChange, deal, stage }: { open: boolean; onOpenChange: (o: boolean) => void; deal?: Deal | null; stage?: string }) {
