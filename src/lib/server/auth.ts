@@ -29,7 +29,10 @@ export function userClient(token: string): SupabaseClient {
 export function adminClient(): SupabaseClient {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!URL || !key) throw new HttpError(503, "SUPABASE_SERVICE_ROLE_KEY isn't configured on the server.");
-  return createClient(URL, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  // While rendering a page, React answers a repeated identical GET from memory, so a read after a write would be stale.
+  // Requests that carry their own abort signal are exempt.
+  const freshFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? new AbortController().signal });
+  return createClient(URL, key, { global: { fetch: freshFetch }, auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 export interface AuthContext { userId: string; email: string | null; token: string; sb: SupabaseClient; businessId: string; role: Role; business: Business; employeeId: string | null }
