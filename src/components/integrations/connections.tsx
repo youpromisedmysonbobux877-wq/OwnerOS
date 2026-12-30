@@ -58,7 +58,7 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
       <div className="flex items-start gap-3 surface rounded-xl border px-4 py-3 text-[13px]">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" />
         <p className="text-muted-foreground">
-          Connections use each provider&apos;s official sign-in (OAuth). OwnerOS asks for <span className="font-medium text-foreground">read-only access wherever possible</span>, stores tokens encrypted on the server, and never moves money or sends email on its own. You can disconnect at any time.
+          Connections use each provider&apos;s official sign-in (OAuth). OwnerOS asks for <span className="font-medium text-foreground">read-only access wherever possible</span>, stores tokens encrypted on the server, and never moves your money. Email goes out only when you send it or switch on a schedule. You can disconnect at any time.
           {" "}<Link href="/integrations" className="font-medium text-brand underline-offset-2 hover:underline">Open Integrations</Link> for Google Drive, Docs, Sheets, OneDrive, Excel, Teams, extra accounts and AI providers.
         </p>
       </div>
