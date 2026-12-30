@@ -1,5 +1,6 @@
 import { generateText } from "ai";
 import { requireMember, errorResponse, json, rateLimit, HttpError } from "@/lib/server/auth";
+import { readableIntegrations } from "@/lib/server/connected-data";
 import { describeProviderError, enforceLimit, loadPreferences, recordUsage, resolveModel } from "@/lib/server/ai-providers";
 
 export const maxDuration = 60;
@@ -20,6 +21,7 @@ export async function POST(req: Request) {
     }
     const { data: email } = await ctx.sb.from("emails").select("*").eq("id", body.emailId ?? "").eq("business_id", ctx.businessId).maybeSingle();
     if (!email) throw new HttpError(404, "Email not found.");
+    if (email.integration_id && !(await readableIntegrations(ctx, "ai")).some((i) => i.id === email.integration_id)) throw new HttpError(403, "AI access to this mailbox is turned off. Turn it on for the account in Integrations.");
     const { data: profile } = await ctx.sb.from("profiles").select("full_name").eq("id", ctx.userId).maybeSingle();
     const r = await generateText({
       model: resolved.model,

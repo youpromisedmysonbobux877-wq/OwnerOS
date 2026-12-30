@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { APICallError, RetryError } from "ai";
-import { AI_PROVIDERS, estimateCost, shareDefaults, SHARE_AREAS } from "@/lib/ai/providers";
+import { AI_PROVIDERS, estimateCost, limitCost, shareDefaults, SHARE_AREAS } from "@/lib/ai/providers";
 import { checkKeyFormat, describeProviderError } from "@/lib/server/ai-providers";
 import { HttpError } from "@/lib/server/auth";
 
@@ -22,6 +22,8 @@ describe("provider catalog", () => {
     const p = AI_PROVIDERS[1]; const m = p.models.find((x) => x.id === p.defaultModel)!;
     expect(estimateCost(p.id, m.id, 1_000_000, 0)).toBeCloseTo(m.price!.input);
     expect(estimateCost(p.id, "unknown-model", 10, 10)).toBeNull();
+    // Unpriced models still count towards a spending limit, at the highest listed price.
+    expect(limitCost(p.id, 1_000_000, 0)).toBe(Math.max(...p.models.map((x) => x.price!.input)));
   });
 });
 
@@ -40,7 +42,10 @@ describe("key format checks", () => {
 describe("provider error messages", () => {
   it("flags revoked keys so the connection can be marked invalid", () => {
     expect(describeProviderError(apiErr(401), "openai")).toMatchObject({ invalidKey: true, status: 400 });
-    expect(describeProviderError(new RetryError({ message: "r", reason: "maxRetriesExceeded", errors: [apiErr(403)] }), "xai").invalidKey).toBe(true);
+    expect(describeProviderError(new RetryError({ message: "r", reason: "maxRetriesExceeded", errors: [apiErr(401)] }), "xai").invalidKey).toBe(true);
+  });
+  it("keeps the key when only a model or feature is forbidden", () => {
+    expect(describeProviderError(apiErr(403), "openai")).toMatchObject({ status: 403, invalidKey: false });
   });
   it("explains rate limits, missing models and outages without marking the key invalid", () => {
     expect(describeProviderError(apiErr(429), "anthropic")).toMatchObject({ status: 429, invalidKey: false });

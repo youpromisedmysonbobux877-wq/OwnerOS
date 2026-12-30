@@ -1,5 +1,5 @@
 import "server-only";
-import { api, htmlToText, matchClient, toCsv, truncate, ProviderError, type Connector, type EmailInput, type ItemInput, type SyncContext } from "./types";
+import { api, htmlToText, matchClient, plainCells, toCsv, truncate, ProviderError, type Connector, type EmailInput, type ItemInput, type SyncContext } from "./types";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const CAL = "https://www.googleapis.com/calendar/v3";
@@ -62,38 +62,64 @@ export const gmail: Connector = {
     return { key: p.emailAddress.toLowerCase(), email: p.emailAddress, label: p.emailAddress };
   },
   async sync(ctx) {
-    const profile = await api<{ historyId: string }>(`${GMAIL}/profile`, ctx.token, {}, "Gmail");
+    const c = ctx.integration.sync_cursor;
+    const since = c.historyId as string | undefined;
+    // First import, spread over several runs when the inbox is large. historyId is from when it started, so nothing in between is missed.
+    let backfill = c.backfill as string | undefined;
+    let cursor: Record<string, unknown> = {};
     let ids: string[] = [];
-    const since = ctx.integration.sync_cursor.historyId as string | undefined;
+    const unread = new Map<string, boolean>();
+    let more = false;
     let full = !since;
-    if (since) {
+
+    if (since && !backfill) {
+      const { historyId } = await api<{ historyId: string }>(`${GMAIL}/profile`, ctx.token, {}, "Gmail");
+      type Change = { message: { id: string }; labelIds?: string[] };
+      type History = { id?: string; messagesAdded?: Change[]; labelsAdded?: Change[]; labelsRemoved?: Change[] };
+      const found = new Set<string>();
+      let reached = since;
+      let page: string | undefined;
       try {
-        let page: string | undefined;
-        for (let n = 0; n < 5; n++) {
-          const r = await api<{ history?: { messagesAdded?: { message: { id: string; labelIds?: string[] } }[] }[]; nextPageToken?: string }>(
-            `${GMAIL}/history?startHistoryId=${since}&historyTypes=messageAdded&labelId=INBOX${page ? `&pageToken=${page}` : ""}`, ctx.token, {}, "Gmail");
-          for (const h of r.history ?? []) for (const a of h.messagesAdded ?? []) ids.push(a.message.id);
+        for (let n = 0; !more; n++) {
+          const r = await api<{ history?: History[]; nextPageToken?: string }>(
+            `${GMAIL}/history?startHistoryId=${since}&historyTypes=messageAdded&historyTypes=labelAdded&historyTypes=labelRemoved&labelId=INBOX${page ? `&pageToken=${page}` : ""}`, ctx.token, {}, "Gmail");
+          for (const h of r.history ?? []) {
+            // Stop at a record boundary, so the next run continues exactly where this one ended.
+            if (found.size >= 200 && h.id) { more = true; break; }
+            for (const a of h.messagesAdded ?? []) found.add(a.message.id);
+            for (const l of h.labelsAdded ?? []) if (l.labelIds?.includes("UNREAD")) unread.set(l.message.id, true);
+            for (const l of h.labelsRemoved ?? []) if (l.labelIds?.includes("UNREAD")) unread.set(l.message.id, false);
+            if (h.id) reached = h.id;
+          }
           if (!(page = r.nextPageToken)) break;
+          if (n >= 9 && reached !== since) more = true;
         }
+        ids = [...found];
+        cursor = { historyId: more ? reached : historyId };
       } catch (e) {
-        if (e instanceof ProviderError && (e.status === 404 || e.kind === "gone")) full = true; // history too old: fall back to a fresh window
+        if (e instanceof ProviderError && (e.status === 404 || e.kind === "gone")) { full = true; more = false; unread.clear(); } // history too old: fall back to a fresh window
         else throw e;
       }
     }
-    if (full) {
-      ids = [];
-      let page: string | undefined;
-      for (let n = 0; n < 2; n++) {
-        const r = await api<{ messages?: { id: string }[]; nextPageToken?: string }>(`${GMAIL}/messages?q=${encodeURIComponent("in:inbox newer_than:30d")}&maxResults=100${page ? `&pageToken=${page}` : ""}`, ctx.token, {}, "Gmail");
-        ids.push(...(r.messages ?? []).map((m) => m.id));
-        if (!(page = r.nextPageToken)) break;
-      }
+    if (full || backfill) {
+      const historyId = full ? (await api<{ historyId: string }>(`${GMAIL}/profile`, ctx.token, {}, "Gmail")).historyId : since;
+      if (full) backfill = undefined;
+      const r = await api<{ messages?: { id: string }[]; nextPageToken?: string }>(`${GMAIL}/messages?q=${encodeURIComponent("in:inbox newer_than:30d")}&maxResults=100${backfill ? `&pageToken=${backfill}` : ""}`, ctx.token, {}, "Gmail");
+      ids = (r.messages ?? []).map((m) => m.id);
+      more = !!r.nextPageToken;
+      cursor = { historyId, ...(more ? { backfill: r.nextPageToken } : {}) };
     }
-    ids = [...new Set(ids)].slice(0, 200);
-    const msgs = await pool(ids, 5, (id) => api<GmailMessage>(`${GMAIL}/messages/${id}?format=full`, ctx.token, {}, "Gmail").catch(() => null));
-    const emails = msgs.filter((m): m is GmailMessage => !!m && !(m.labelIds ?? []).includes("DRAFT")).map(gmailToEmail);
-    const r = await ctx.upsertEmails(emails);
-    return { ...r, removed: 0, cursor: { historyId: profile.historyId } };
+
+    // A message deleted since it was listed is skipped. Any other failure fails the run after saving the rest, so the cursor stays put and it's retried.
+    let failed: unknown;
+    const msgs = await pool([...new Set(ids)], 5, (id) => api<GmailMessage>(`${GMAIL}/messages/${id}?format=full`, ctx.token, {}, "Gmail").catch((e) => {
+      if (!(e instanceof ProviderError && e.status === 404)) failed ??= e;
+      return null;
+    }));
+    const r = await ctx.upsertEmails(msgs.filter((m): m is GmailMessage => !!m && !(m.labelIds ?? []).includes("DRAFT")).map(gmailToEmail));
+    if (failed) throw failed;
+    const read = unread.size ? await ctx.setUnread(unread) : 0;
+    return { added: r.added, updated: r.updated + read, removed: 0, cursor, more };
   },
 };
 
@@ -120,28 +146,39 @@ export const googleCalendar: Connector = {
     return { key: c.id.toLowerCase(), email: c.id, label: c.summary || c.id };
   },
   async sync(ctx) {
-    let syncToken = ctx.integration.sync_cursor.syncToken as string | undefined;
+    const c = ctx.integration.sync_cursor;
+    let syncToken = (c.syncToken as string | null) ?? undefined;
+    let pageToken = (c.pageToken as string | null) ?? undefined; // set when the last run stopped partway
+    // A full listing keeps the same window on every page, and remembers when it began so leftovers can be cleared at the end.
+    let full = (c.full as { timeMin: string; since: string } | undefined) ?? null;
+    const startFull = () => { syncToken = undefined; pageToken = undefined; full = { timeMin: new Date(Date.now() - 30 * 86400_000).toISOString(), since: new Date().toISOString() }; };
+    if (!syncToken && !(full && pageToken)) startFull();
     const items: ItemInput[] = [];
     const cancelled: string[] = [];
     let next: string | undefined;
     const base = `${CAL}/calendars/primary/events?singleEvents=true&maxResults=250&showDeleted=true`;
-    const first = () => `${base}&timeMin=${encodeURIComponent(new Date(Date.now() - 30 * 86400_000).toISOString())}`;
-    let url = syncToken ? `${base}&syncToken=${encodeURIComponent(syncToken)}` : first();
     for (let n = 0; n < 8; n++) {
+      const url = `${base}${full ? `&timeMin=${encodeURIComponent(full.timeMin)}` : `&syncToken=${encodeURIComponent(syncToken!)}`}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
       let r: { items?: GEvent[]; nextPageToken?: string; nextSyncToken?: string };
       try {
         r = await api(url, ctx.token, {}, "Google Calendar");
       } catch (e) {
-        if (e instanceof ProviderError && e.kind === "gone" && syncToken) { syncToken = undefined; url = first(); continue; } // token expired: full resync
+        if (e instanceof ProviderError && e.kind === "gone" && (syncToken || pageToken)) { startFull(); continue; } // token expired: full resync
         throw e;
       }
-      for (const e of r.items ?? []) (e.status === "cancelled" ? cancelled.push(e.id) : items.push(googleEventToItem(e, ctx)));
-      if (r.nextSyncToken) next = r.nextSyncToken;
-      if (!r.nextPageToken) break;
-      url = `${syncToken ? `${base}&syncToken=${encodeURIComponent(syncToken)}` : first()}&pageToken=${r.nextPageToken}`;
+      for (const e of r.items ?? []) {
+        if (e.status === "cancelled") cancelled.push(e.id);
+        else items.push(googleEventToItem(e, ctx));
+      }
+      next = r.nextSyncToken;
+      pageToken = r.nextPageToken;
+      if (!pageToken) break;
     }
     const res = await ctx.upsertItems(items);
-    const removed = await ctx.removeItems("event", cancelled);
+    let removed = await ctx.removeItems("event", cancelled);
+    if (pageToken) return { ...res, removed, cursor: { pageToken, ...(full ? { full } : { syncToken }) }, more: true };
+    const done = full as { timeMin: string; since: string } | null;
+    if (done) removed += await ctx.removeStale("event", done.since, done.timeMin);
     return { ...res, removed, cursor: { syncToken: next ?? syncToken ?? null } };
   },
 };
@@ -171,60 +208,54 @@ async function readDriveFile(token: string, id: string, mime: string | null, tit
   return { title, mime: exportAs ?? mime ?? "text/plain", url, ...truncate(text) };
 }
 
-export const googleDrive: Connector = {
-  identity: (token) => driveIdentity(token, "Google Drive"),
-  async sync(ctx) {
-    let pageToken = ctx.integration.sync_cursor.pageToken as string | undefined;
-    const items: ItemInput[] = [];
-    const removed: string[] = [];
-    if (!pageToken) {
-      const start = await api<{ startPageToken: string }>(`${DRIVE}/changes/startPageToken`, ctx.token, {}, "Google Drive");
-      let page: string | undefined;
-      for (let n = 0; n < 3; n++) {
-        const r = await api<{ files?: GFile[]; nextPageToken?: string }>(`${DRIVE}/files?q=${encodeURIComponent("trashed=false")}&orderBy=modifiedTime desc&pageSize=200&fields=nextPageToken,files(${FILE_FIELDS})${page ? `&pageToken=${page}` : ""}`, ctx.token, {}, "Google Drive");
-        items.push(...(r.files ?? []).map(fileToItem));
-        if (!(page = r.nextPageToken)) break;
-      }
-      pageToken = start.startPageToken;
-    } else {
-      type Changes = { changes?: { fileId: string; removed?: boolean; file?: GFile }[]; nextPageToken?: string; newStartPageToken?: string };
-      for (let n = 0; n < 5; n++) {
-        const current: string = pageToken!;
-        const r: Changes = await api<Changes>(
-          `${DRIVE}/changes?pageToken=${encodeURIComponent(current)}&pageSize=200&fields=nextPageToken,newStartPageToken,changes(fileId,removed,file(${FILE_FIELDS}))`, ctx.token, {}, "Google Drive");
-        for (const c of r.changes ?? []) (c.removed || c.file?.trashed || !c.file ? removed.push(c.fileId) : items.push(fileToItem(c.file)));
-        if (r.newStartPageToken) { pageToken = r.newStartPageToken; break; }
-        if (!r.nextPageToken) break;
-        pageToken = r.nextPageToken;
-      }
-    }
-    const res = await ctx.upsertItems(items);
-    return { ...res, removed: await ctx.removeItems("file", removed), cursor: { pageToken } };
-  },
-  read: (token, item) => readDriveFile(token, item.external_id, item.mime_type, item.title, item.url),
-};
-
-/** Docs and Sheets list their own file type incrementally by modified time. */
-function typedDrive(mime: string, service: string, read: Connector["read"]): Connector {
+/**
+ * Indexes Drive files: a full listing first (continued over several runs in large accounts), then the changes feed,
+ * which also reports files that were trashed or deleted. Docs and Sheets use it limited to their own file type.
+ */
+function driveConnector(service: string, read: Connector["read"], mime?: string): Connector {
   return {
     identity: (token) => driveIdentity(token, service),
     async sync(ctx) {
-      const since = ctx.integration.sync_cursor.since as string | undefined;
-      const started = new Date().toISOString();
-      const q = `mimeType='${mime}' and trashed=false${since ? ` and modifiedTime > '${since}'` : ""}`;
+      const c = ctx.integration.sync_cursor;
+      let pageToken = c.pageToken as string | undefined;
+      let list = c.list as string | undefined; // next page of an unfinished first listing
       const items: ItemInput[] = [];
-      let page: string | undefined;
-      for (let n = 0; n < 3; n++) {
-        const r = await api<{ files?: GFile[]; nextPageToken?: string }>(`${DRIVE}/files?q=${encodeURIComponent(q)}&orderBy=modifiedTime desc&pageSize=100&fields=nextPageToken,files(${FILE_FIELDS})${page ? `&pageToken=${page}` : ""}`, ctx.token, {}, service);
-        items.push(...(r.files ?? []).map(fileToItem));
-        if (!(page = r.nextPageToken)) break;
+      const removed: string[] = [];
+      let more = false;
+      if (!pageToken || list) {
+        // Taken before listing starts, so changes made while it runs are picked up afterwards.
+        pageToken ??= (await api<{ startPageToken: string }>(`${DRIVE}/changes/startPageToken`, ctx.token, {}, service)).startPageToken;
+        const q = `trashed=false${mime ? ` and mimeType='${mime}'` : ""}`;
+        for (let n = 0; n < 3; n++) {
+          const r = await api<{ files?: GFile[]; nextPageToken?: string }>(`${DRIVE}/files?q=${encodeURIComponent(q)}&orderBy=${encodeURIComponent("modifiedTime desc")}&pageSize=200&fields=nextPageToken,files(${FILE_FIELDS})${list ? `&pageToken=${encodeURIComponent(list)}` : ""}`, ctx.token, {}, service);
+          items.push(...(r.files ?? []).map(fileToItem));
+          list = r.nextPageToken;
+          if (!list) break;
+        }
+        more = !!list;
+      } else {
+        type Changes = { changes?: { fileId: string; removed?: boolean; file?: GFile }[]; nextPageToken?: string; newStartPageToken?: string };
+        for (let n = 0; n < 5; n++) {
+          const current: string = pageToken!;
+          const r: Changes = await api<Changes>(
+            `${DRIVE}/changes?pageToken=${encodeURIComponent(current)}&pageSize=200&fields=nextPageToken,newStartPageToken,changes(fileId,removed,file(${FILE_FIELDS}))`, ctx.token, {}, service);
+          for (const ch of r.changes ?? []) {
+            if (ch.removed || !ch.file || ch.file.trashed) removed.push(ch.fileId);
+            else if (!mime || ch.file.mimeType === mime) items.push(fileToItem(ch.file));
+          }
+          more = !r.newStartPageToken && !!r.nextPageToken;
+          pageToken = r.newStartPageToken ?? r.nextPageToken ?? pageToken;
+          if (!more) break;
+        }
       }
       const res = await ctx.upsertItems(items);
-      return { ...res, removed: 0, cursor: { since: started } };
+      return { ...res, removed: await ctx.removeItems("file", removed), cursor: { pageToken, ...(list ? { list } : {}) }, more };
     },
     read,
   };
 }
+
+export const googleDrive = driveConnector("Google Drive", (token, item) => readDriveFile(token, item.external_id, item.mime_type, item.title, item.url));
 
 interface DocsBody { content?: { paragraph?: { elements?: { textRun?: { content?: string } }[] }; table?: { tableRows?: { tableCells?: { content?: DocsBody["content"] }[] }[] } }[] }
 function docsText(content: DocsBody["content"]): string {
@@ -236,12 +267,12 @@ function docsText(content: DocsBody["content"]): string {
   return out;
 }
 
-export const googleDocs = typedDrive(MIME_DOC, "Google Docs", async (token, item) => {
+export const googleDocs = driveConnector("Google Docs", async (token, item) => {
   const d = await api<{ title: string; body?: DocsBody }>(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(item.external_id)}`, token, {}, "Google Docs");
   return { title: d.title, mime: "text/plain", url: item.url, ...truncate(docsText(d.body?.content)) };
-});
+}, MIME_DOC);
 
-export const googleSheets = typedDrive(MIME_SHEET, "Google Sheets", async (token, item) => {
+export const googleSheets = driveConnector("Google Sheets", async (token, item) => {
   const id = encodeURIComponent(item.external_id);
   const meta = await api<{ properties?: { title?: string }; sheets?: { properties: { title: string } }[] }>(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=properties.title,sheets.properties.title`, token, {}, "Google Sheets");
   const tabs = (meta.sheets ?? []).slice(0, 5).map((s) => s.properties.title);
@@ -250,7 +281,7 @@ export const googleSheets = typedDrive(MIME_SHEET, "Google Sheets", async (token
   const v = await api<{ valueRanges?: { values?: unknown[][] }[] }>(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${ranges}`, token, {}, "Google Sheets");
   const text = tabs.map((t, i) => `## Sheet: ${t}\n${toCsv(v.valueRanges?.[i]?.values ?? [])}`).join("\n\n");
   return { title: meta.properties?.title ?? item.title, mime: "text/csv", url: item.url, ...truncate(text) };
-});
+}, MIME_SHEET);
 
 /* ------------------------- Confirmed write actions ----------------------- */
 
@@ -269,7 +300,7 @@ export async function googleCreateDoc(token: string, d: { title: string; content
 
 export async function googleAppendRows(token: string, spreadsheetId: string, sheet: string | undefined, rows: (string | number)[][]) {
   const range = encodeURIComponent(sheet ? `'${sheet.replace(/'/g, "''")}'!A1` : "A1");
-  const r = await api<{ updates?: { updatedRange?: string; updatedRows?: number } }>(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, token, { method: "POST", body: JSON.stringify({ values: rows }) }, "Google Sheets");
+  const r = await api<{ updates?: { updatedRange?: string; updatedRows?: number } }>(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, token, { method: "POST", body: JSON.stringify({ values: plainCells(rows) }) }, "Google Sheets");
   return { range: r.updates?.updatedRange ?? null, rows: r.updates?.updatedRows ?? rows.length, url: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit` };
 }
 

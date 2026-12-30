@@ -1,9 +1,10 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { after } from "next/server";
 import { adminClient } from "./auth";
 import { signValue } from "./crypto";
 import { appOrigin, getAccessTokenFor, markExpired, ReconnectRequired } from "./oauth";
-import { ProviderError, classifyEmail, matchClient, type ClientRef, type Connector, type EmailInput, type IntegrationRow, type ItemInput, type SyncContext } from "./connectors/types";
+import { ProviderError, classifyEmail, matchClient, type ClientRef, type Connector, type EmailInput, type IntegrationRow, type ItemInput, type SyncContext, type SyncResult } from "./connectors/types";
 import { gmail, googleCalendar, googleDocs, googleDrive, googleSheets, googleStopChannel, googleWatch } from "./connectors/google";
 import { pullPlaid } from "./connectors/plaid";
 import { pullQuickbooks, quickbooksIdentity } from "./connectors/quickbooks";
@@ -30,7 +31,7 @@ const plaid: Connector = {
   identity: async () => { throw new ProviderError(400, "Banks connect through Plaid's own window.", "unsupported"); },
   async sync({ integration, token }) {
     const pull = await pullPlaid(token, integration.sync_cursor ?? {});
-    return { ...(await applyBank(adminClient(), integration, pull)), cursor: { cursor: pull.cursor }, more: !pull.ready };
+    return { ...(await applyBank(adminClient(), integration, pull)), cursor: { cursor: pull.cursor } };
   },
 };
 
@@ -85,6 +86,24 @@ function contextFor(integration: IntegrationRow, token: string, clients: ClientR
       }
       return n;
     },
+    async removeStale(kind, listedSince, startsFrom) {
+      let q = admin.from("integration_items").update({ deleted: true, updated_at: now() }).eq("integration_id", integration.id).eq("kind", kind).eq("deleted", false).lt("updated_at", listedSince);
+      if (startsFrom) q = q.gte("starts_at", startsFrom);
+      const { data, error } = await q.select("id");
+      if (error) throw new Error(`Couldn't clear deleted items: ${error.message}`);
+      return data?.length ?? 0;
+    },
+    async setUnread(changes) {
+      let n = 0;
+      for (const unread of [true, false]) {
+        for (const part of chunk([...changes].filter(([, v]) => v === unread).map(([id]) => id), 100)) {
+          const { data, error } = await admin.from("emails").update({ unread }).eq("integration_id", integration.id).neq("unread", unread).in("external_id", part).select("id");
+          if (error) throw new Error(`Couldn't update read state: ${error.message}`);
+          n += data?.length ?? 0;
+        }
+      }
+      return n;
+    },
     async upsertEmails(emails: EmailInput[]) {
       let added = 0, updated = 0;
       const unique = [...new Map(emails.map((e) => [e.external_id, e])).values()];
@@ -118,6 +137,9 @@ function contextFor(integration: IntegrationRow, token: string, clients: ClientR
   };
 }
 
+/** How long one run keeps fetching while the provider has more. The rest continues on the next run. */
+const RUN_BUDGET_MS = 20_000;
+
 /** Syncs one connected account. Safe to call concurrently: a lock skips overlapping runs. Never throws. */
 export async function runSync(integrationId: string, trigger: SyncTrigger, origin?: string): Promise<SyncOutcome> {
   const admin = adminClient();
@@ -131,15 +153,26 @@ export async function runSync(integrationId: string, trigger: SyncTrigger, origi
     .eq("id", integ.id).or(`sync_status.neq.running,sync_started_at.lt.${staleLock}`).select("id");
   if (!locked?.length) return { status: "skipped", error: "A sync is already running." };
 
+  // Runs cut off before they could finish (the server stopped) would otherwise show as running forever.
+  await admin.from("integration_sync_runs").update({ status: "error", error: "Interrupted before it finished.", finished_at: new Date().toISOString() }).eq("integration_id", integ.id).eq("status", "running");
   const { data: run } = await admin.from("integration_sync_runs").insert({ business_id: integ.business_id, integration_id: integ.id, trigger }).select("id").single();
   const finishRun = (patch: Record<string, unknown>) => run ? admin.from("integration_sync_runs").update({ ...patch, finished_at: new Date().toISOString() }).eq("id", run.id) : Promise.resolve();
 
   try {
     const token = await getAccessTokenFor(integ.id);
     const { data: clients } = await admin.from("clients").select("id, name, company, email").eq("business_id", integ.business_id).limit(5000);
-    const result = await connector.sync(contextFor(integ as IntegrationRow, token, (clients ?? []) as ClientRef[]));
+    const started = Date.now();
+    const result: SyncResult = { added: 0, updated: 0, removed: 0, cursor: (integ as IntegrationRow).sync_cursor };
+    do {
+      const r = await connector.sync(contextFor({ ...(integ as IntegrationRow), sync_cursor: result.cursor }, token, (clients ?? []) as ClientRef[]));
+      result.added += r.added; result.updated += r.updated; result.removed += r.removed;
+      result.cursor = r.cursor; result.more = r.more;
+      // Saved after every round, so progress survives if a later round fails.
+      const { error } = await admin.from("integrations").update({ sync_cursor: r.cursor }).eq("id", integ.id);
+      if (error) throw new Error(`Couldn't save the sync position: ${error.message}`);
+    } while (result.more && Date.now() - started < RUN_BUDGET_MS);
     await admin.from("integrations").update({
-      sync_cursor: result.cursor, last_synced_at: new Date().toISOString(), sync_status: "idle", last_error: null, last_error_at: null, updated_at: new Date().toISOString(),
+      last_synced_at: new Date().toISOString(), sync_status: "idle", last_error: null, last_error_at: null, updated_at: new Date().toISOString(),
     }).eq("id", integ.id);
     await finishRun({ status: "success", items_added: result.added, items_updated: result.updated, items_removed: result.removed });
     if (origin && trigger !== "webhook") await ensureWebhook({ ...(integ as IntegrationRow), sync_cursor: result.cursor }, token, origin).catch((e) => console.warn("webhook setup skipped:", (e as Error).message));
@@ -167,7 +200,10 @@ export async function syncStale(businessId: string, maxAgeMs: number, budgetMs: 
   const outcomes: Record<string, SyncOutcome> = {};
   await Promise.all((data ?? []).map(async (i) => {
     const timer = new Promise<SyncOutcome>((r) => setTimeout(() => r({ status: "skipped", error: "Still syncing in the background." }), Math.max(0, deadline - Date.now())));
-    outcomes[i.id] = await Promise.race([runSync(i.id, i.last_synced_at ? "scheduled" : "initial", origin), timer]);
+    const run = runSync(i.id, i.last_synced_at ? "scheduled" : "initial", origin);
+    // Keeps the server alive until the sync finishes, even when the response goes out first.
+    try { after(() => run.then(() => undefined)); } catch { /* not inside a request */ }
+    outcomes[i.id] = await Promise.race([run, timer]);
   }));
   return outcomes;
 }

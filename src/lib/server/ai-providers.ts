@@ -5,7 +5,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createXai } from "@ai-sdk/xai";
 import { AI_MODEL, aiConfigured } from "../ai/prompt";
-import { aiProvider, estimateCost, isAiProviderId, type AiChoice, type AiProviderId, type AiTaskId } from "../ai/providers";
+import { aiProvider, estimateCost, limitCost, isAiProviderId, type AiChoice, type AiProviderId, type AiTaskId } from "../ai/providers";
 import { HttpError, adminClient, type AuthContext } from "./auth";
 import { decryptSecret, encryptSecret } from "./crypto";
 
@@ -120,6 +120,12 @@ export async function deleteConnection(ctx: AuthContext, provider: AiProviderId)
   if (!conn) return;
   await admin.from("ai_provider_secrets").delete().eq("connection_id", conn.id);
   await admin.from("ai_provider_connections").delete().eq("id", conn.id);
+  // Features that were set to use this provider go back to the default instead of failing.
+  const { data: prefs } = await admin.from("ai_preferences").select("id, default_provider, task_providers").eq("business_id", ctx.businessId).eq("user_id", ctx.userId).maybeSingle();
+  if (prefs) {
+    const tasks = Object.fromEntries(Object.entries((prefs.task_providers ?? {}) as Record<string, string>).filter(([, p]) => p !== provider));
+    await admin.from("ai_preferences").update({ default_provider: prefs.default_provider === provider ? "owneros" : prefs.default_provider, task_providers: tasks, updated_at: new Date().toISOString() }).eq("id", prefs.id);
+  }
   await admin.from("audit_logs").insert({ business_id: ctx.businessId, actor_id: ctx.userId, action: "disconnect", entity: "ai_provider", entity_id: conn.id, before: { provider } });
 }
 
@@ -181,9 +187,20 @@ export async function resolveModel(ctx: AuthContext, opts: { provider?: string |
 
 const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
 
+/** This month's estimated spend with one provider. Models without a published price count at the provider's highest listed price, so a limit still holds. */
 export async function monthSpend(ctx: AuthContext, provider: string) {
-  const { data } = await adminClient().from("ai_usage").select("cost_usd, input_tokens, output_tokens").eq("business_id", ctx.businessId).eq("user_id", ctx.userId).eq("provider", provider).gte("created_at", monthStart()).limit(10000);
-  return (data ?? []).reduce((a, r) => ({ cost: a.cost + Number(r.cost_usd ?? 0), tokens: a.tokens + r.input_tokens + r.output_tokens }), { cost: 0, tokens: 0 });
+  const total = { cost: 0, tokens: 0 };
+  const size = 1000; // the API returns at most 1,000 rows per request
+  for (let from = 0; ; from += size) {
+    const { data, error } = await adminClient().from("ai_usage").select("cost_usd, input_tokens, output_tokens").eq("business_id", ctx.businessId).eq("user_id", ctx.userId).eq("provider", provider)
+      .gte("created_at", monthStart()).order("created_at").order("id").range(from, from + size - 1);
+    if (error) throw new HttpError(500, "Couldn't check your monthly spending limit. Try again in a moment.");
+    for (const r of data ?? []) {
+      total.cost += r.cost_usd != null ? Number(r.cost_usd) : limitCost(provider, r.input_tokens, r.output_tokens);
+      total.tokens += r.input_tokens + r.output_tokens;
+    }
+    if ((data?.length ?? 0) < size) return total;
+  }
 }
 
 /** Blocks the request when this month's estimated spend has reached the limit the person set. */
@@ -216,7 +233,8 @@ export function describeProviderError(e: unknown, choice: AiChoice): { status: n
   const inner = RetryError.isInstance(e) ? e.lastError : e;
   if (APICallError.isInstance(inner)) {
     const s = inner.statusCode ?? 0;
-    if (s === 401 || s === 403) return { status: 400, message: `${name} rejected the API key. It may have been revoked. Update it in Integrations → AI providers.`, invalidKey: true };
+    if (s === 403) return { status: 403, message: `Your ${name} key isn't allowed to use that model or feature. Pick another model, or change the key's permissions at ${name}.`, invalidKey: false };
+    if (s === 401) return { status: 400, message: `${name} rejected the API key. It may have been revoked. Update it in Integrations → AI providers.`, invalidKey: true };
     if (s === 404) return { status: 400, message: `${name} doesn't offer that model to this key. Pick another model.`, invalidKey: false };
     if (s === 429) return { status: 429, message: `${name} is rate limiting your key, or its credit has run out. Try again shortly or check your ${name} billing.`, invalidKey: false };
     if (s === 400) return { status: 400, message: `${name} couldn't process this request (${(inner.message || "bad request").slice(0, 160)}).`, invalidKey: false };

@@ -1,5 +1,5 @@
 import "server-only";
-import { api, htmlToText, matchClient, toCsv, truncate, ProviderError, type Connector, type EmailInput, type ItemInput, type ReadResult } from "./types";
+import { api, htmlToText, matchClient, plainCells, toCsv, truncate, ProviderError, type Connector, type EmailInput, type ItemInput, type ReadResult } from "./types";
 
 const G = "https://graph.microsoft.com/v1.0";
 
@@ -9,18 +9,33 @@ async function identity(token: string, service: string) {
   return { key: me.id, email, label: email ?? me.displayName ?? "Microsoft account" };
 }
 
-/** Follows a Graph delta feed for a few pages. Returns the deltaLink when finished, or the nextLink to continue next run. */
-async function delta<T>(start: string, token: string, service: string, pages: number, prefer: string) {
-  const rows: T[] = [];
-  let url = start;
+/** Saved position in a Graph delta feed. "since" is set while a complete listing is under way. */
+interface DeltaCursor { deltaLink?: string | null; nextLink?: string | null; since?: string | null }
+
+/**
+ * Follows a Graph delta feed for a few pages from the saved position, or from "initial" when there is none or Microsoft expired it.
+ * "listedSince" is set once a complete listing has finished: anything stored before it and not seen again no longer exists.
+ */
+async function delta<T>(saved: DeltaCursor, initial: string, token: string, service: string, pages: number, prefer: string) {
+  let rows: T[] = [];
+  let resume = saved.nextLink || saved.deltaLink || null;
+  let since = resume ? saved.since ?? null : new Date().toISOString();
+  let url = resume ?? initial;
   for (let n = 0; n < pages; n++) {
-    const r = await api<{ value?: T[]; "@odata.nextLink"?: string; "@odata.deltaLink"?: string }>(url, token, { headers: { Prefer: prefer } }, service);
+    let r: { value?: T[]; "@odata.nextLink"?: string; "@odata.deltaLink"?: string };
+    try {
+      r = await api(url, token, { headers: { Prefer: prefer } }, service);
+    } catch (e) {
+      if (!(e instanceof ProviderError && e.kind === "gone" && resume)) throw e;
+      rows = []; resume = null; since = new Date().toISOString(); url = initial; // position expired: list everything again
+      continue;
+    }
     rows.push(...(r.value ?? []));
-    if (r["@odata.deltaLink"]) return { rows, deltaLink: r["@odata.deltaLink"], nextLink: null as string | null };
+    if (r["@odata.deltaLink"]) return { rows, cursor: { deltaLink: r["@odata.deltaLink"] } as DeltaCursor, more: false, listedSince: since };
     if (!r["@odata.nextLink"]) break;
     url = r["@odata.nextLink"];
   }
-  return { rows, deltaLink: null as string | null, nextLink: url === start ? null : url };
+  return { rows, cursor: { nextLink: url, ...(since ? { since } : {}) } as DeltaCursor, more: true, listedSince: null };
 }
 
 /* -------------------------------- Outlook -------------------------------- */
@@ -41,13 +56,12 @@ export function graphToEmail(m: GraphMessage): EmailInput {
 export const outlook: Connector = {
   identity: (t) => identity(t, "Outlook"),
   async sync(ctx) {
-    const c = ctx.integration.sync_cursor;
-    const since = new Date(Date.now() - 30 * 86400_000).toISOString();
-    const start = (c.nextLink as string) || (c.deltaLink as string) ||
-      `${G}/me/mailFolders('inbox')/messages/delta?$select=subject,from,receivedDateTime,isRead,importance,bodyPreview,body,conversationId&$filter=receivedDateTime+ge+${since}&$orderby=receivedDateTime+desc`;
-    const { rows, deltaLink, nextLink } = await delta<GraphMessage>(start, ctx.token, "Outlook", 4, 'odata.maxpagesize=50, outlook.body-content-type="text"');
+    const from = new Date(Date.now() - 30 * 86400_000).toISOString();
+    const { rows, cursor, more } = await delta<GraphMessage>(ctx.integration.sync_cursor,
+      `${G}/me/mailFolders('inbox')/messages/delta?$select=subject,from,receivedDateTime,isRead,importance,bodyPreview,body,conversationId&$filter=receivedDateTime+ge+${from}&$orderby=receivedDateTime+desc`,
+      ctx.token, "Outlook", 4, 'odata.maxpagesize=50, outlook.body-content-type="text"');
     const r = await ctx.upsertEmails(rows.filter((m) => !m["@removed"] && m.from).map(graphToEmail));
-    return { ...r, removed: 0, cursor: deltaLink ? { deltaLink } : { nextLink, deltaLink: c.deltaLink ?? null }, more: !!nextLink };
+    return { ...r, removed: 0, cursor: { ...cursor }, more };
   },
 };
 
@@ -61,13 +75,13 @@ export const microsoftCalendar: Connector = {
   identity: (t) => identity(t, "Microsoft Calendar"),
   async sync(ctx) {
     const c = ctx.integration.sync_cursor;
-    const windowStart = c.windowStart ? new Date(String(c.windowStart)) : null;
-    // calendarView delta is fixed to the window it started with: start a fresh window weekly so upcoming events stay covered.
-    const fresh = !windowStart || Date.now() - windowStart.getTime() > 7 * 86400_000;
-    const ws = fresh ? new Date(Date.now() - 30 * 86400_000) : windowStart!;
+    // calendarView delta is fixed to the window it started with: open a fresh window weekly so upcoming events stay covered.
+    const opened = c.windowOpened ? new Date(String(c.windowOpened)).getTime() : 0;
+    const fresh = !c.windowStart || Date.now() - opened > 7 * 86400_000;
+    const ws = fresh ? new Date(Date.now() - 30 * 86400_000) : new Date(String(c.windowStart));
     const we = new Date(ws.getTime() + 150 * 86400_000);
-    const start = (!fresh && ((c.nextLink as string) || (c.deltaLink as string))) || `${G}/me/calendarView/delta?startDateTime=${ws.toISOString()}&endDateTime=${we.toISOString()}`;
-    const { rows, deltaLink, nextLink } = await delta<GraphEvent>(start, ctx.token, "Microsoft Calendar", 6, 'odata.maxpagesize=100, outlook.timezone="UTC"');
+    const { rows, cursor, more, listedSince } = await delta<GraphEvent>(fresh ? {} : c, `${G}/me/calendarView/delta?startDateTime=${ws.toISOString()}&endDateTime=${we.toISOString()}`,
+      ctx.token, "Microsoft Calendar", 6, 'odata.maxpagesize=100, outlook.timezone="UTC"');
     const items: ItemInput[] = [];
     const removed: string[] = [];
     for (const e of rows) {
@@ -82,18 +96,22 @@ export const microsoftCalendar: Connector = {
       });
     }
     const r = await ctx.upsertItems(items);
-    return { ...r, removed: await ctx.removeItems("event", removed), cursor: { windowStart: ws.toISOString(), ...(deltaLink ? { deltaLink } : { nextLink, deltaLink: fresh ? null : c.deltaLink ?? null }) }, more: !!nextLink };
+    let gone = await ctx.removeItems("event", removed);
+    // Events deleted before this window was opened aren't reported as removed, only missing from the listing.
+    if (listedSince) gone += await ctx.removeStale("event", listedSince, ws.toISOString());
+    return { ...r, removed: gone, cursor: { windowStart: ws.toISOString(), windowOpened: fresh ? new Date().toISOString() : c.windowOpened, ...cursor }, more };
   },
 };
 
 /* --------------------------- OneDrive and Excel --------------------------- */
 
-interface DriveItem { id: string; name?: string; webUrl?: string; lastModifiedDateTime?: string; size?: number; file?: { mimeType?: string }; folder?: object; deleted?: object; parentReference?: { path?: string }; createdBy?: { user?: { displayName?: string } } }
+interface DriveItem { id: string; name?: string; webUrl?: string; lastModifiedDateTime?: string; size?: number; file?: { mimeType?: string }; folder?: object; root?: object; deleted?: object; parentReference?: { path?: string }; createdBy?: { user?: { displayName?: string } } }
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const driveToItem = (d: DriveItem): ItemInput => ({
   kind: "file", external_id: d.id, title: d.name ?? "Untitled", url: d.webUrl ?? null, mime_type: d.folder ? "folder" : d.file?.mimeType ?? null,
   owner_name: d.createdBy?.user?.displayName ?? null, modified_at: d.lastModifiedDateTime ?? null,
-  data: { size: d.size ?? null, path: d.parentReference?.path?.replace(/^\/drive\/root:?/, "") || "/", folder: !!d.folder },
+  data: { size: d.size ?? null, path: d.parentReference?.path ? d.parentReference.path.replace(/^\/drive\/root:?/, "") || "/" : null, // delta responses leave the path out
+    folder: !!d.folder },
 });
 
 async function readWorkbook(token: string, id: string, title: string, url: string | null): Promise<ReadResult> {
@@ -116,27 +134,23 @@ async function readDriveItem(token: string, item: { external_id: string; mime_ty
   throw new ProviderError(415, `OwnerOS can't read ${item.mime_type ?? "this file type"} yet. Excel workbooks, CSV and text files are supported.`, "unsupported");
 }
 
-export const onedrive: Connector = {
-  identity: (t) => identity(t, "OneDrive"),
-  async sync(ctx) {
-    const c = ctx.integration.sync_cursor;
-    const start = (c.nextLink as string) || (c.deltaLink as string) || `${G}/me/drive/root/delta?$select=id,name,webUrl,lastModifiedDateTime,size,file,folder,deleted,parentReference,createdBy`;
-    const { rows, deltaLink, nextLink } = await delta<DriveItem>(start, ctx.token, "OneDrive", 5, "odata.maxpagesize=200");
-    const removed = rows.filter((d) => d.deleted).map((d) => d.id);
-    const r = await ctx.upsertItems(rows.filter((d) => !d.deleted && d.name && d.parentReference?.path).map(driveToItem));
-    return { ...r, removed: await ctx.removeItems("file", removed), cursor: deltaLink ? { deltaLink } : { nextLink, deltaLink: c.deltaLink ?? null }, more: !!nextLink };
-  },
-  read: readDriveItem,
-};
+/** Indexes the drive with its delta feed, which also reports deletions. Excel uses it limited to workbooks. */
+function driveDelta(service: string, keep: (d: DriveItem) => boolean): Connector["sync"] {
+  return async (ctx) => {
+    const { rows, cursor, more, listedSince } = await delta<DriveItem>(ctx.integration.sync_cursor,
+      `${G}/me/drive/root/delta?$select=id,name,webUrl,lastModifiedDateTime,size,file,folder,root,deleted,parentReference,createdBy`, ctx.token, service, 5, "odata.maxpagesize=200");
+    const r = await ctx.upsertItems(rows.filter((d) => !d.deleted && !d.root && d.name && keep(d)).map(driveToItem));
+    let removed = await ctx.removeItems("file", rows.filter((d) => d.deleted).map((d) => d.id));
+    if (listedSince) removed += await ctx.removeStale("file", listedSince);
+    return { ...r, removed, cursor: { ...cursor }, more };
+  };
+}
+
+export const onedrive: Connector = { identity: (t) => identity(t, "OneDrive"), sync: driveDelta("OneDrive", () => true), read: readDriveItem };
 
 export const excel: Connector = {
   identity: (t) => identity(t, "Excel"),
-  async sync(ctx) {
-    const r = await api<{ value?: DriveItem[] }>(`${G}/me/drive/root/search(q='.xlsx')?$select=id,name,webUrl,lastModifiedDateTime,size,file,parentReference,createdBy&$top=200`, ctx.token, {}, "Excel");
-    const books = (r.value ?? []).filter((d) => d.file && /\.xlsx$/i.test(d.name ?? ""));
-    const res = await ctx.upsertItems(books.map(driveToItem));
-    return { ...res, removed: 0, cursor: {} };
-  },
+  sync: driveDelta("Excel", (d) => !!d.file && /\.xlsx$/i.test(d.name ?? "")),
   read: (token, item) => readWorkbook(token, item.external_id, item.title, item.url),
 };
 
@@ -169,12 +183,13 @@ export const teams: Connector = {
 
 /* ------------------------- Confirmed write actions ----------------------- */
 
+/** Graph emails an invitation to every attendee on an event, so they're listed in the description instead: OwnerOS doesn't send invitations. */
 export async function msCreateEvent(token: string, e: { title: string; start: string; end: string; description?: string; attendees?: string[]; location?: string }) {
+  const notes = [e.description, e.attendees?.length ? `Attendees (not invited): ${e.attendees.join(", ")}` : null].filter(Boolean).join("\n\n");
   const body = {
-    subject: e.title, body: e.description ? { contentType: "text", content: e.description } : undefined,
+    subject: e.title, body: notes ? { contentType: "text", content: notes } : undefined,
     start: { dateTime: e.start, timeZone: "UTC" }, end: { dateTime: e.end, timeZone: "UTC" },
     location: e.location ? { displayName: e.location } : undefined,
-    attendees: (e.attendees ?? []).map((address) => ({ emailAddress: { address }, type: "required" })),
   };
   const r = await api<{ id: string; webLink?: string }>(`${G}/me/events`, token, { method: "POST", body: JSON.stringify(body) }, "Microsoft Calendar");
   return { id: r.id, url: r.webLink ?? null };
@@ -191,7 +206,7 @@ export async function excelAppendRows(token: string, itemId: string, sheet: stri
   const firstRow = (used.rowIndex ?? 0) + (used.rowCount ?? 0) + 1;
   const width = Math.max(...rows.map((r) => r.length));
   const address = `A${firstRow}:${colName(width - 1)}${firstRow + rows.length - 1}`;
-  const values = rows.map((r) => [...r, ...Array(width - r.length).fill("")]);
+  const values = plainCells(rows).map((r) => [...r, ...Array(width - r.length).fill("")]);
   await api(`${wb}/worksheets/${encodeURIComponent(name)}/range(address='${address}')`, token, { method: "PATCH", body: JSON.stringify({ values }) }, "Excel");
   return { range: `${name}!${address}`, rows: rows.length };
 }

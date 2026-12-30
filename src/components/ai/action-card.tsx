@@ -32,6 +32,7 @@ export function ActionCard({ action }: { action: ProposedAction }) {
   const { mode } = useSession();
   const api = useApi();
   const accounts = useTable("integrations").data.filter((i) => i.status === "connected" && ACCOUNT_SERVICES[action.type].includes(i.provider));
+  const target = useTable("integration_items").data.find((i) => i.id === action.item_id);
   const [account, setAccount] = React.useState<string | null>(null);
   const [state, setState] = React.useState<"idle" | "busy" | "done">("idle");
   const [url, setUrl] = React.useState<string | null>(null);
@@ -61,7 +62,16 @@ export function ActionCard({ action }: { action: ProposedAction }) {
           {action.title && action.title !== action.summary && <div>{action.title}</div>}
           {start && <div>{format(start, "EEE MMM d, h:mm a")}{end ? ` – ${format(end, "h:mm a")}` : ""}</div>}
           {!!action.attendees?.length && <div>Attendees: {action.attendees.join(", ")} (no invitations are sent)</div>}
-          {action.type === "append_rows" && <div>{action.rows?.length ?? 0} row{action.rows?.length === 1 ? "" : "s"}{action.sheet ? ` to “${action.sheet}”` : ""}</div>}
+          {action.type === "append_rows" && (
+            <>
+              <div>{action.rows?.length ?? 0} row{action.rows?.length === 1 ? "" : "s"} to {target ? <span className="font-medium text-foreground">{target.title}</span> : "a spreadsheet OwnerOS can't find"}{action.sheet ? `, tab “${action.sheet}”` : ", first tab"}</div>
+              <div className="mt-1 max-h-48 overflow-auto rounded-md border">
+                <table className="w-full text-left text-[11.5px]"><tbody>
+                  {(action.rows ?? []).map((r, i) => <tr key={i} className="border-b last:border-0">{r.map((c, j) => <td key={j} className="px-2 py-1 align-top break-words whitespace-pre-wrap">{String(c)}</td>)}</tr>)}
+                </tbody></table>
+              </div>
+            </>
+          )}
           {action.content && <div className="line-clamp-3 whitespace-pre-wrap">{action.content}</div>}
         </div>
         {needsAccount && state !== "done" && (
@@ -73,7 +83,7 @@ export function ActionCard({ action }: { action: ProposedAction }) {
       {state === "done" ? (
         <span className="inline-flex items-center gap-1 text-[12px] font-medium text-success"><Check className="size-3.5" /> Done {url && <a href={url} target="_blank" rel="noreferrer" aria-label="Open"><ExternalLink className="size-3" /></a>}</span>
       ) : (
-        <Button size="xs" variant="outline" disabled={state === "busy" || mode === "demo" || (needsAccount && !account) || (action.type === "calendar_event" && (!start || !end))} onClick={confirm}>
+        <Button size="xs" variant="outline" disabled={state === "busy" || mode === "demo" || (needsAccount ? !account : !target || !action.rows?.length) || (action.type === "calendar_event" && (!start || !end))} onClick={confirm}>
           {state === "busy" ? <Spinner className="size-3" /> : "Confirm"}
         </Button>
       )}

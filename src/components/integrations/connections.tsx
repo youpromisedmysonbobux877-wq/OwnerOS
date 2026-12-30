@@ -57,17 +57,16 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
   };
 
   const disconnect = async (d: IntegrationDef) => {
-    const row = rows.find((r) => r.provider === d.id && r.status !== "disconnected") ?? rows.find((r) => r.provider === d.id);
+    const row = rows.find((r) => r.provider === d.id && r.status !== "disconnected"); // the account this card shows
     if (!row) return;
     if (mode === "live") {
-      // With several banks connected, only the one shown here is disconnected.
-      const res = await api(`/api/integrations/${d.id}/disconnect`, { body: isFinance(d.id) ? { integrationId: row.id } : {} });
+      const res = await api(`/api/integrations/${d.id}/disconnect`, { body: { integrationId: row.id } });
       if (!res.ok) return void toast.error("Couldn't disconnect. Try again.");
       await store.refresh(...(isFinance(d.id) ? FINANCE_TABLES : ["integrations"] as const));
     } else {
       await store.update("integrations", row.id, { status: "disconnected" });
     }
-    toast.success(`${d.name} disconnected. Stored access was revoked.`);
+    toast.success(`${d.name} disconnected. Stored access was deleted.`);
   };
 
   return (
