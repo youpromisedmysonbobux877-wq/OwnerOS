@@ -21,6 +21,7 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
   React.useEffect(() => {
     if (status === "signed_out") router.replace("/login");
     else if (status === "needs_onboarding") router.replace("/onboarding");
+    else if (status === "client_portal") router.replace("/client");
     else if (status === "ready" && !roles.includes(role)) router.replace(role === "employee" ? "/portal" : "/dashboard");
   }, [status, role, roles, router]);
   if (status !== "ready" || !roles.includes(role) || !store) return <FullScreenLoader />;

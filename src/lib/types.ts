@@ -657,6 +657,71 @@ export interface AuditLog {
   created_at: string;
 }
 
+/** Client portal (migration 0007). Clients never read these tables directly; see src/lib/client-portal.ts. */
+export interface ClientPortalUser {
+  id: string;
+  business_id: string;
+  client_id: string;
+  email: string;
+  user_id: string | null;
+  status: "invited" | "active" | "revoked";
+  token_expires_at: string | null;
+  accepted_at: string | null;
+  last_seen_at: string | null;
+  created_at: string;
+}
+
+export type QuoteStatus = "draft" | "sent" | "approved" | "declined" | "withdrawn";
+
+export interface Quote {
+  id: string;
+  business_id: string;
+  client_id: string | null;
+  number: string;
+  title: string;
+  issue_date: string;
+  valid_until: string | null;
+  status: QuoteStatus;
+  items: InvoiceItem[];
+  tax_rate: number;
+  total: number;
+  notes: string | null;
+  revision: number;
+  sent_at: string | null;
+  responded_at: string | null;
+  responded_by_name: string | null;
+  responded_by_email: string | null;
+  response_note: string | null;
+  invoice_id: string | null;
+  source: "manual" | "demo";
+  created_at: string;
+}
+
+export interface ClientFile {
+  id: string;
+  business_id: string;
+  client_id: string;
+  name: string;
+  storage_path: string;
+  mime_type: string | null;
+  size_bytes: number | null;
+  from_client: boolean;
+  uploaded_by: string | null;
+  created_at: string;
+}
+
+export interface ClientMessage {
+  id: string;
+  business_id: string;
+  client_id: string;
+  from_client: boolean;
+  author_id?: string | null;
+  author_name: string;
+  body: string;
+  read_at: string | null;
+  created_at: string;
+}
+
 export interface Tables {
   locations: BusinessLocation;
   products: Product;
@@ -698,5 +763,9 @@ export interface Tables {
   competitors: Competitor;
   audit_logs: AuditLog;
   role_permissions: RolePermission;
+  client_portal_users: ClientPortalUser;
+  quotes: Quote;
+  client_files: ClientFile;
+  client_messages: ClientMessage;
 }
 export type TableName = keyof Tables;

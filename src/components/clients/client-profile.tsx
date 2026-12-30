@@ -22,6 +22,7 @@ import { ClientForm } from "@/components/forms/client-form";
 import { SimpleSelect } from "@/components/forms/form-utils";
 import { useQuickActions } from "@/components/forms/quick-actions";
 import { EmptyState } from "@/components/app/primitives";
+import { ClientPortalPanel } from "@/components/client-portal/owner-panel";
 import type { Client, ClientInteraction } from "@/lib/types";
 
 export function HealthPill({ score, band }: { score: number; band: string }) {
@@ -44,7 +45,7 @@ export function nextAction(c: Client, ctx: { overdue: number; days: number | nul
   return { label: "Relationship is on track — no action needed", kind: null };
 }
 
-export function ClientProfile({ clientId, onClose }: { clientId: string | null; onClose: () => void }) {
+export function ClientProfile({ clientId, onClose, startOnPortal }: { clientId: string | null; onClose: () => void; startOnPortal?: boolean }) {
   const store = useStore();
   const { business, role, profile } = useSession();
   const settings = useSettings();
@@ -58,6 +59,7 @@ export function ClientProfile({ clientId, onClose }: { clientId: string | null; 
   const events = useTable("events").data;
   const documents = useTable("documents").data;
   const emails = useTable("emails").data;
+  const unread = useTable("client_messages").data.filter((m) => m.client_id === clientId && m.from_client && !m.read_at).length;
   const [editing, setEditing] = React.useState(false);
   const [note, setNote] = React.useState("");
   const [kind, setKind] = React.useState<ClientInteraction["kind"]>("note");
@@ -156,13 +158,14 @@ export function ClientProfile({ clientId, onClose }: { clientId: string | null; 
             ))}
           </div>
 
-          <Tabs defaultValue="overview">
+          <Tabs key={c.id} defaultValue={startOnPortal ? "portal" : "overview"}>
             <TabsList>
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="activity">Activity</TabsTrigger>
               {isOwner && <TabsTrigger value="invoices">Invoices</TabsTrigger>}
               <TabsTrigger value="work">Projects & tasks</TabsTrigger>
               <TabsTrigger value="docs">Documents</TabsTrigger>
+              <TabsTrigger value="portal">Client portal{unread > 0 && <Badge variant="brand">{unread}</Badge>}</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" className="space-y-5">
               <div>
@@ -260,6 +263,7 @@ export function ClientProfile({ clientId, onClose }: { clientId: string | null; 
                 }) : <div className="text-[13px] text-muted-foreground">No tasks</div>}
               </div>
             </TabsContent>
+            <TabsContent value="portal"><ClientPortalPanel client={c} /></TabsContent>
             <TabsContent value="docs">
               {docs.length ? docs.map((d) => <Link key={d.id} href={`/vault?doc=${d.id}`} className="flex items-center gap-2 py-1.5 text-[13px] hover:underline"><FileText className="size-4 text-muted-foreground" />{d.name}</Link>) : <EmptyState icon={FileText} title="No documents linked" description="Upload contracts or proposals and link them to this client in Business Vault." />}
             </TabsContent>

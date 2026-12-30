@@ -263,8 +263,9 @@ $$;
 
 -- Everything one client may see. Draft and void invoices, draft and withdrawn quotes, invoice notes and all CRM fields
 -- (notes, tags, health, deals) are deliberately left out.
+-- VOLATILE because invoice_pay_path (migration 0004) creates the payment link on first use.
 create or replace function public.client_portal_data(p_access uuid) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = public as $$
 declare g public.client_portal_users := public.client_portal_grant(p_access);
 begin
   return jsonb_build_object(
@@ -272,6 +273,7 @@ begin
       select jsonb_agg(jsonb_build_object(
         'id', i.id, 'number', i.number, 'issue_date', i.issue_date, 'due_date', i.due_date, 'status', i.status,
         'items', public.client_portal_items(i.items), 'tax_rate', i.tax_rate, 'total', i.total, 'amount_paid', i.amount_paid,
+        'pay_path', public.invoice_pay_path(i.id),
         'payments', coalesce((select jsonb_agg(jsonb_build_object('amount', p.amount, 'paid_at', p.paid_at, 'method', p.method) order by p.paid_at desc)
                               from public.payments p where p.invoice_id = i.id and p.business_id = g.business_id), '[]'::jsonb)
       ) order by i.issue_date desc, i.number desc)

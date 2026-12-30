@@ -5,6 +5,7 @@ import { DataStore, StoreProvider } from "./data/store";
 import { DemoAdapter } from "./data/demo-adapter";
 import { SupabaseAdapter } from "./data/supabase-adapter";
 import { getSupabase, supabaseConfigured } from "./data/supabase-client";
+import { getPendingInvite } from "./client-portal";
 import { DEMO_BUSINESS_ID, DEMO_EMPLOYEE_USER_ID, DEMO_OWNER_USER_ID, DEFAULT_SETTINGS, demoBusiness } from "./data/seed";
 
 export type Mode = "demo" | "live";
@@ -14,7 +15,7 @@ const DEMO_BIZ_KEY = "owneros-demo-business";
 const ACTIVE_BIZ_KEY = "owneros-active-business";
 
 export interface SessionValue {
-  status: "loading" | "signed_out" | "needs_onboarding" | "ready";
+  status: "loading" | "signed_out" | "needs_onboarding" | "client_portal" | "ready"; // client_portal: a client of a business, with no business of their own
   mode: Mode;
   profile: Profile | null;
   businesses: Business[];
@@ -99,6 +100,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const bs = ms.map((m) => ({ ...m.businesses, settings: { ...DEFAULT_SETTINGS, ...(m.businesses.settings ?? {}) } }));
     setBusinesses(bs);
     if (!bs.length) {
+      // Clients of a business land in the client portal, not in "create your business".
+      const { data: portals } = await sb.rpc("client_portal_list");
+      if (getPendingInvite() || (Array.isArray(portals) && portals.length)) {
+        setStatus("client_portal");
+        return;
+      }
       setStatus("needs_onboarding");
       return;
     }

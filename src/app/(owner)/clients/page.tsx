@@ -16,6 +16,7 @@ import { CLIENT_STATUSES } from "@/components/forms/client-form";
 import { useQuickActions } from "@/components/forms/quick-actions";
 import { ClientProfile, HealthPill } from "@/components/clients/client-profile";
 import { Pipeline } from "@/components/clients/pipeline";
+import { PortalOverview } from "@/components/client-portal/portal-overview";
 import { RelationshipInsights } from "@/components/clients/relationship-insights";
 import { useTable } from "@/lib/data/store";
 import { useSession } from "@/lib/session";
@@ -82,6 +83,7 @@ function ClientsInner() {
         <TabsList>
           <TabsTrigger value="directory">Directory</TabsTrigger>
           <TabsTrigger value="pipeline">Sales pipeline</TabsTrigger>
+          <TabsTrigger value="portal">Client portal</TabsTrigger>
           <TabsTrigger value="insights">Relationship insights</TabsTrigger>
         </TabsList>
         <TabsContent value="directory">
@@ -141,9 +143,15 @@ function ClientsInner() {
           </Card>
         </TabsContent>
         <TabsContent value="pipeline"><Pipeline onOpenClient={(id) => setParam("client", id)} /></TabsContent>
+        <TabsContent value="portal"><PortalOverview onOpen={(id) => router.replace(`/clients?tab=portal&client=${id}&portal=1`, { scroll: false })} /></TabsContent>
         <TabsContent value="insights"><RelationshipInsights onOpen={(id) => setParam("client", id)} /></TabsContent>
       </Tabs>
-      <ClientProfile clientId={clientId} onClose={() => setParam("client", null)} />
+      <ClientProfile clientId={clientId} startOnPortal={params.get("portal") === "1"} onClose={() => {
+        const p = new URLSearchParams(params.toString());
+        p.delete("client");
+        p.delete("portal");
+        router.replace(`/clients?${p.toString()}`, { scroll: false });
+      }} />
     </div>
   );
 }

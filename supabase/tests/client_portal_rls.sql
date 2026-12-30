@@ -1,6 +1,5 @@
 -- Access checks for the client portal (migration 0007). Any failed expectation raises and stops the run.
 -- Run after supabase_stub.sql + all migrations:  psql -v ON_ERROR_STOP=1 -f supabase/tests/client_portal_rls.sql
--- (the migration grants to service_role, which plain Postgres lacks: `create role service_role nologin bypassrls;` first)
 
 -- Older tables rely on Supabase's default grants. The four new tables must work with only the migration's own grants.
 do $$ declare t text; begin
