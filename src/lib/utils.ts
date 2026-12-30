@@ -21,6 +21,11 @@ export function formatMoney(value: number | null | undefined, currency = "USD", 
   }).format(value);
 }
 
+/** Exact amount for anything a client sees or pays: formatMoney rounds large values to whole units. */
+export function exactMoney(value: number, currency = "USD") {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: currency.trim() }).format(value);
+}
+
 export function formatNumber(value: number | null | undefined, digits = 0) {
   if (value == null || Number.isNaN(value)) return "—";
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: digits }).format(value);

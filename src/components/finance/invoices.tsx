@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { format, parseISO } from "date-fns";
-import { Plus, Search, FileDown, Download, MoreHorizontal, Pencil, Send, Ban, Wallet, Trash2 } from "lucide-react";
+import { Plus, Search, FileDown, Download, MoreHorizontal, Pencil, Send, Ban, Wallet, Trash2, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { EmptyState, Field, LoadingBlock, SourceBadge } from "@/components/app/primitives";
 import { SimpleSelect } from "@/components/forms/form-utils";
 import { InvoiceForm } from "@/components/forms/invoice-form";
+import { InvoiceOnline, useSendInvoice } from "./online-payments";
 import { useStore, useTable } from "@/lib/data/store";
 import { useSession } from "@/lib/session";
 import { invoiceBalance, invoiceState, daysOverdue, type InvoiceState } from "@/lib/finance";
@@ -51,9 +52,13 @@ function RecordPayment({ invoice, onClose }: { invoice: Invoice | null; onClose:
     if (a > bal + 0.005) return setErr(`That's more than the balance of ${formatMoney(bal, business?.currency)}.`);
     setBusy(true);
     try {
+      // An online payment may have arrived since this page loaded; adding to a stale total would erase it.
+      await store.refresh("invoices");
+      const current = store.get("invoices").find((i) => i.id === invoice.id) ?? invoice;
+      if (a > invoiceBalance(current) + 0.005) return setErr(`A payment just came in. The balance is now ${formatMoney(invoiceBalance(current), business?.currency)}.`);
       await store.insert("payments", { invoice_id: invoice.id, amount: a, paid_at: date, method });
-      const paid = invoice.amount_paid + a;
-      await store.update("invoices", invoice.id, { amount_paid: paid, status: paid >= invoice.total - 0.005 ? "paid" : "partial" });
+      const paid = current.amount_paid + a;
+      await store.update("invoices", invoice.id, { amount_paid: paid, status: paid >= current.total - 0.005 ? "paid" : "partial" });
       toast.success("Payment recorded");
       onClose();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -63,7 +68,7 @@ function RecordPayment({ invoice, onClose }: { invoice: Invoice | null; onClose:
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Record a payment for {invoice.number}</DialogTitle>
-          <DialogDescription>Logs money you already received. OwnerOS never charges cards or moves funds.</DialogDescription>
+          <DialogDescription>Logs money you already received another way. Payments made through a pay link are recorded for you.</DialogDescription>
         </DialogHeader>
         <form className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <Field label="Amount received" hint={`Balance due ${formatMoney(bal, business?.currency)}`}><Input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus /></Field>
@@ -133,6 +138,7 @@ function InvoiceDetail({ invoice, onClose, onEdit, onPay }: { invoice: Invoice |
               </div>
             )}
           </div>
+          <InvoiceOnline key={invoice.id} invoice={invoice} open={["open", "partial", "overdue"].includes(st)} />
           {invoice.notes && <div><div className="mb-1 text-[12.5px] font-medium">Notes</div><p className="text-[13px] text-muted-foreground">{invoice.notes}</p></div>}
           <div className="flex flex-wrap gap-2">
             {["open", "partial", "overdue"].includes(st) && <Button size="sm" onClick={() => onPay(invoice)}><Wallet className="size-3.5" /> Record payment</Button>}
@@ -164,6 +170,7 @@ export function InvoicesPanel() {
     .filter(({ i }) => !q || `${i.number} ${clientName(i.client_id)}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => b.i.issue_date.localeCompare(a.i.issue_date));
   const recentPaid = useRecentPaid();
+  const send = useSendInvoice();
   const outstanding = invoices.filter((i) => ["open", "partial", "overdue"].includes(invoiceState(i)));
   const overdue = outstanding.filter((i) => invoiceState(i) === "overdue");
 
@@ -210,6 +217,7 @@ export function InvoicesPanel() {
                       <DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label="Invoice actions"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         {["open", "partial", "overdue"].includes(st) && <DropdownMenuItem onClick={() => setPaying(i)}><Wallet className="size-3.5" /> Record payment</DropdownMenuItem>}
+                        {!["void", "paid"].includes(st) && <DropdownMenuItem onClick={() => void send(i)}><Mail className="size-3.5" /> Email to client</DropdownMenuItem>}
                         {st === "draft" && <DropdownMenuItem onClick={async () => { await store.update("invoices", i.id, { status: "sent" }); toast.success(`${i.number} marked as sent`); }}><Send className="size-3.5" /> Mark as sent</DropdownMenuItem>}
                         {st !== "void" && <DropdownMenuItem onClick={() => setForm({ open: true, invoice: i })}><Pencil className="size-3.5" /> Edit</DropdownMenuItem>}
                         <DropdownMenuItem onClick={() => invoicePdf(i, clientName(i.client_id), business?.name ?? "", cur)}><FileDown className="size-3.5" /> Download PDF</DropdownMenuItem>

@@ -215,6 +215,8 @@ export interface Invoice {
   amount_paid: number;
   notes: string | null;
   source: DataSource;
+  /** Migration 0004. Skips automatic late reminders for this invoice. */
+  reminders_paused?: boolean;
   created_at: string;
 }
 

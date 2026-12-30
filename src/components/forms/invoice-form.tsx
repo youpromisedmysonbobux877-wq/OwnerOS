@@ -72,7 +72,7 @@ export function InvoiceForm({ open, onOpenChange, invoice, defaultClientId }: { 
       <DialogContent wide className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>{invoice ? `Edit ${invoice.number}` : "Create an invoice"}</DialogTitle>
-          <DialogDescription>Invoices feed revenue, receivables, and client history automatically. OwnerOS records invoices; it never charges or moves money.</DialogDescription>
+          <DialogDescription>Invoices feed revenue, receivables, and client history automatically. Clients can pay online once Stripe is connected.</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <Field label="Client" className="sm:col-span-2">
