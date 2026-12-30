@@ -1,5 +1,6 @@
 import type { DataAdapter, NewRow, Row, ClockResult } from "./adapter";
 import type { TableName } from "../types";
+import { readAll } from "./paged";
 import { getSupabase } from "./supabase-client";
 
 const ORDER: Partial<Record<TableName, string>> = {
@@ -8,7 +9,11 @@ const ORDER: Partial<Record<TableName, string>> = {
   time_entries: "clock_in",
   ai_messages: "created_at",
   integration_sync_runs: "started_at",
+  bank_transactions: "date",
 };
+
+/** Financial totals are only right with every row, and connected accounts can bring in thousands. */
+const COMPLETE: TableName[] = ["invoices", "payments", "expenses", "financial_records", "bank_transactions"];
 
 export class SupabaseAdapter implements DataAdapter {
   readonly mode = "live" as const;
@@ -18,14 +23,13 @@ export class SupabaseAdapter implements DataAdapter {
 
   async list<T extends TableName>(table: T, businessId: string): Promise<Row<T>[]> {
     const col = ORDER[table] ?? "created_at";
-    const { data, error } = await this.sb
+    return readAll<Row<T>>((from, to) => this.sb
       .from(table)
       .select("*")
       .eq("business_id", businessId)
       .order(col, { ascending: table === "ai_messages" })
-      .limit(5000);
-    if (error) throw new Error(error.message);
-    return (data ?? []) as Row<T>[];
+      .order("id")
+      .range(from, to), COMPLETE.includes(table) ? 50_000 : 5000);
   }
 
   async insert<T extends TableName>(table: T, businessId: string, row: NewRow<T>): Promise<Row<T>> {

@@ -10,16 +10,19 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { OverviewPanel, AnalyticsPanel, ForecastPanel, FinanceReportsPanel } from "@/components/finance/panels";
 import { InvoicesPanel } from "@/components/finance/invoices";
 import { OnlinePaymentsPanel } from "@/components/finance/online-payments";
+import { BankPanel } from "@/components/finance/bank";
 import { ExpensesPanel } from "@/components/finance/expenses";
 import { DataImport } from "@/components/import/data-import";
+import { useFinanceCatchUp } from "@/lib/bank-link";
 import { Connections } from "@/components/integrations/connections";
 
-const TABS = [["overview", "Overview"], ["analytics", "Analytics"], ["forecast", "Forecast"], ["invoices", "Invoices"], ["payments", "Online payments"], ["expenses", "Expenses"], ["reports", "Reports"], ["sources", "Data sources"]] as const;
+const TABS = [["overview", "Overview"], ["analytics", "Analytics"], ["forecast", "Forecast"], ["invoices", "Invoices"], ["payments", "Online payments"], ["expenses", "Expenses"], ["bank", "Bank"], ["reports", "Reports"], ["sources", "Data sources"]] as const;
 
 function Inner() {
   const params = useSearchParams();
   const router = useRouter();
   const tab = params.get("tab") ?? "overview";
+  useFinanceCatchUp();
   const [importing, setImporting] = React.useState(false);
   return (
     <>
@@ -36,6 +39,7 @@ function Inner() {
         <TabsContent value="invoices"><InvoicesPanel /></TabsContent>
         <TabsContent value="payments"><OnlinePaymentsPanel /></TabsContent>
         <TabsContent value="expenses"><ExpensesPanel /></TabsContent>
+        <TabsContent value="bank"><BankPanel /></TabsContent>
         <TabsContent value="reports"><FinanceReportsPanel /></TabsContent>
         <TabsContent value="sources">
           <div className="grid gap-4">

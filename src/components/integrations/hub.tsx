@@ -17,6 +17,7 @@ import { BrandLogo } from "./brand-logo";
 import { AiProviders, useAiConnections } from "./ai-providers";
 import { useSession } from "@/lib/session";
 import { useStore, useTable } from "@/lib/data/store";
+import { FINANCE_TABLES, isFinance, useBankLink } from "@/lib/bank-link";
 import { useApi } from "@/lib/api-client";
 import { HUB_CATEGORIES, INTEGRATIONS, type HubCategory, type IntegrationDef } from "@/lib/integrations";
 import { AI_PROVIDERS } from "@/lib/ai/providers";
@@ -47,10 +48,12 @@ function useConnect() {
   const api = useApi();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [setup, setSetup] = React.useState<IntegrationDef | null>(null);
-  const connect = async (d: IntegrationDef) => {
+  const openBank = useBankLink();
+  const connect = async (d: IntegrationDef, row?: Integration) => {
     if (mode === "demo") { setSetup(d); return; }
     setBusy(d.id);
     try {
+      if (d.auth === "link") { if ((await openBank(row?.id)).missing) setSetup(d); return; }
       const r = await api<{ url?: string }>(`/api/integrations/${d.id}/connect`, { body: { returnTo: "hub" } });
       if (r.ok && r.body.url) { window.location.href = r.body.url; return; }
       if (r.body.missing?.length) { setSetup(d); toast.error(`${d.name} isn't configured on the server yet.`); }
@@ -86,7 +89,7 @@ function SetupDialog({ d, onClose }: { d: IntegrationDef | null; onClose: () => 
                 <div>
                   <div className="mb-1 font-medium">Server environment variables</div>
                   <ul className="grid gap-1.5">{d.env.map((e) => <li key={e.name} className="flex flex-wrap items-baseline gap-2"><code className="rounded bg-secondary px-1.5 py-0.5 text-[11px]">{e.name}</code><span className="text-xs text-muted-foreground">{e.note}</span></li>)}</ul>
-                  <p className="mt-2 text-xs text-muted-foreground">Redirect URL to register with the provider: <code className="rounded bg-secondary px-1 text-[11px]">{"<your site>"}/api/integrations/{d.id}/callback</code></p>
+                  {d.auth === "oauth2" && <p className="mt-2 text-xs text-muted-foreground">Redirect URL to register with the provider: <code className="rounded bg-secondary px-1 text-[11px]">{"<your site>"}/api/integrations/{d.id}/callback</code></p>}
                 </div>
               </div>
             )}
@@ -240,24 +243,30 @@ function ConnectedAccounts({ filter, onClear }: { filter?: string; onClear: () =
     setBusy(r.id);
     try {
       const res = await api<{ status?: string; error?: string; added?: number; more?: boolean }>("/api/integrations/sync", { body: { integrationId: r.id } });
-      await store.refresh("integrations", "integration_sync_runs", "integration_items", "emails");
+      await store.refresh(...(isFinance(r.provider) ? FINANCE_TABLES : ["integrations", "integration_sync_runs", "integration_items", "emails"] as const));
       if (!res.ok) toast.error(res.body.error ?? "Couldn't sync.");
       else if (res.body.status === "success") toast.success(`Synced. ${res.body.added ?? 0} new item${res.body.added === 1 ? "" : "s"}${res.body.more ? "; more will follow on the next sync" : ""}.`);
       else if (res.body.status === "skipped") toast.info(res.body.error ?? "Nothing to sync for this service yet.");
       else toast.error(res.body.error ?? "Sync failed.");
     } finally { setBusy(null); }
   };
-  const disconnect = async (r: Integration) => {
+  const disconnect = async (r: Integration, removeData = false) => {
     const d = defOf(r.provider);
     if (mode === "live") {
-      const res = await api(`/api/integrations/${r.provider}/disconnect`, { body: { integrationId: r.id } });
+      const res = await api(`/api/integrations/${r.provider}/disconnect`, { body: { integrationId: r.id, removeData } });
       if (!res.ok) return void toast.error("Couldn't disconnect. Try again.");
-      await store.refresh("integrations");
+      await store.refresh(...(isFinance(r.provider) ? FINANCE_TABLES : ["integrations"] as const));
       toast.success(`${d?.name ?? "Account"} disconnected. ${(res.body as { revoked?: boolean }).revoked ? "Access was revoked at the provider." : "Stored access was deleted."}`);
     } else {
       await store.update("integrations", r.id, { status: "disconnected" });
       toast.success(`${d?.name ?? "Account"} disconnected.`);
     }
+  };
+  const countExpenses = async (r: Integration, on: boolean) => {
+    setBusy(r.id);
+    const res = await api("/api/integrations/bank/settings", { body: { integrationId: r.id, countExpenses: on } });
+    if (res.ok) { await store.refresh("integrations", "expenses"); toast.success("Saved"); } else toast.error(res.body.error ?? "Couldn't save that.");
+    setBusy(null);
   };
   const toggle = async (r: Integration, patch: Partial<Integration>) => { await store.update("integrations", r.id, patch); toast.success("Saved"); };
 
@@ -290,7 +299,7 @@ function ConnectedAccounts({ filter, onClear }: { filter?: string; onClear: () =
                   <div className="mt-2 flex items-start gap-1.5 rounded-md bg-danger-soft px-2.5 py-1.5 text-[12.5px] text-destructive">
                     <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                     <span className="flex-1">{r.last_error ?? "This connection needs to be set up again."}{r.last_error_at ? ` (${ago(r.last_error_at)})` : ""}</span>
-                    {isOwner && d && d.availability !== "planned" && <button className="font-medium underline underline-offset-2" onClick={() => connect(d)}>Reconnect</button>}
+                    {isOwner && d && d.availability !== "planned" && <button className="font-medium underline underline-offset-2" onClick={() => connect(d, r)}>Reconnect</button>}
                   </div>
                 )}
                 <details className="mt-2 text-xs text-muted-foreground">
@@ -303,9 +312,15 @@ function ConnectedAccounts({ filter, onClear }: { filter?: string; onClear: () =
                 {canSync && <Button size="xs" variant="outline" disabled={busy === r.id || mode === "demo"} onClick={() => sync(r)}>{busy === r.id ? <Spinner className="size-3" /> : <RefreshCw className="size-3" />} Sync now</Button>}
                 {canSync && <Button size="xs" variant="ghost" onClick={() => setHistory(r)}><History className="size-3" /> History</Button>}
                 {isOwner && <ConfirmDialog trigger={<Button size="xs" variant="ghost"><Unplug className="size-3" /> Disconnect</Button>} title={`Disconnect ${r.account_label ?? d?.name}?`} description="OwnerOS revokes access where the provider allows it and deletes the stored tokens. Data already synced stays, labeled as previously synced." confirmLabel="Disconnect" destructive onConfirm={() => disconnect(r)} />}
+                {isOwner && isFinance(r.provider) && mode === "live" && <ConfirmDialog trigger={<Button size="xs" variant="ghost">Disconnect and remove data</Button>} title={`Remove everything from ${r.account_label ?? d?.name}?`} description="This disconnects the account and deletes the invoices, payments, expenses, balances and transactions it brought into OwnerOS. Nothing changes at the provider. Choose this if you're switching to another accounting service, so nothing is counted twice. Clients stay." confirmLabel="Disconnect and remove" destructive onConfirm={() => disconnect(r, true)} />}
               </div>
             </div>
-            {mine && d?.availability === "available" && (
+            {isOwner && r.provider === "plaid" && (
+              <div className="mt-3 border-t pt-3 text-[12.5px]">
+                <label className="flex items-center gap-2"><Switch checked={!!r.import_expenses} disabled={busy === r.id || mode === "demo"} onCheckedChange={(v) => countExpenses(r, v)} aria-label="Count this bank's spending as expenses" /> Count this bank&apos;s spending as expenses</label>
+              </div>
+            )}
+            {mine && d?.availability === "available" && !isFinance(r.provider) && (
               <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t pt-3 text-[12.5px]">
                 <label className="flex items-center gap-2"><Switch checked={r.ai_access !== false} onCheckedChange={(v) => toggle(r, { ai_access: v })} aria-label="OwnerOS AI can read this account" /> OwnerOS AI can read this account</label>
                 {isOwner && <label className="flex items-center gap-2"><Switch checked={!!r.share_with_managers} onCheckedChange={(v) => toggle(r, { share_with_managers: v })} aria-label="Managers can see this account's content" /> Managers can see its content</label>}
@@ -401,7 +416,7 @@ function SyncedData() {
 export function IntegrationsHub() {
   const params = useSearchParams();
   const router = useRouter();
-  const { mode, store } = useSession();
+  const { mode, role, store } = useSession();
   const api = useApi();
   const tab = params.get("tab") ?? "all";
   const [filter, setFilter] = React.useState<string | undefined>(params.get("service") ?? undefined);
@@ -411,7 +426,7 @@ export function IntegrationsHub() {
   React.useEffect(() => {
     const ok = params.get("connected"), err = params.get("error");
     if (!ok && !err) return;
-    if (ok) { toast.success(`${defOf(ok)?.name ?? "Account"} connected. The first sync is running.`); void store?.refresh("integrations"); }
+    if (ok) { toast.success(`${defOf(ok)?.name ?? "Account"} connected. The first sync is running.`); void store?.refresh("integrations"); if (isFinance(ok)) for (const ms of [10_000, 45_000]) setTimeout(() => void store?.refresh(...FINANCE_TABLES), ms); }
     if (err) toast.error(err.slice(0, 200));
     router.replace("/integrations?tab=connected", { scroll: false });
   }, [params, router, store]);
@@ -421,8 +436,8 @@ export function IntegrationsHub() {
   React.useEffect(() => {
     if (mode !== "live" || caughtUp.current) return;
     caughtUp.current = true;
-    void api("/api/integrations/sync", { body: { stale: true } }).then(() => store?.refresh("integrations", "integration_sync_runs", "integration_items", "emails"));
-  }, [mode, api, store]);
+    void api("/api/integrations/sync", { body: { stale: true } }).then(() => store?.refresh("integrations", "integration_sync_runs", "integration_items", "emails", ...(role === "owner" ? ["invoices", "payments", "expenses", "financial_records", "bank_accounts", "bank_transactions"] as const : [])));
+  }, [mode, role, api, store]);
 
   const attention = rows.filter((r) => r.status === "expired" || r.sync_status === "error").length;
   return (

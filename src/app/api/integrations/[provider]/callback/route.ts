@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { adminClient, HttpError } from "@/lib/server/auth";
-import { appOrigin, exchangeCode, integrationDef, saveTokens } from "@/lib/server/oauth";
+import { appOrigin, assertOnlyAccounting, exchangeCode, integrationDef, saveTokens } from "@/lib/server/oauth";
 import { verifyState } from "@/lib/server/crypto";
 import { CONNECTORS, runSync } from "@/lib/server/sync";
 
@@ -32,10 +32,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     const tokens = await exchangeCode(req, provider, code);
     // Which account was connected, so a second Gmail or Drive account becomes its own connection instead of replacing the first.
     const connector = CONNECTORS[provider];
-    const identity = connector ? await connector.identity(tokens.access_token).catch(() => null) : null;
-    if (connector && !identity) throw new HttpError(502, `Connected, but ${def.name} didn't say which account it was. Try again.`);
     const realm = url.searchParams.get("realmId");
+    const identity = connector ? await connector.identity(tokens.access_token, { realmId: realm }).catch((e) => { if (e instanceof HttpError && e.status === 400) throw e; return null; }) : null;
+    if (connector && !identity) throw new HttpError(502, `Connected, but ${def.name} didn't say which account it was. Try again.`);
     const accountKey = identity?.key ?? realm ?? (tokens.stripe_user_id as string | undefined) ?? "";
+    await assertOnlyAccounting(state.b, provider, accountKey);
     const label = identity?.label ?? (realm && `Company ${realm}`) ?? (tokens.stripe_user_id as string | undefined) ?? null;
     const grantedScopes = typeof tokens.scope === "string" ? tokens.scope.split(/[ ,]+/).filter(Boolean) : def.scopes;
 

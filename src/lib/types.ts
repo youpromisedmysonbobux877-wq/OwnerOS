@@ -218,6 +218,9 @@ export interface Invoice {
   /** Migration 0004. Skips automatic late reminders for this invoice. */
   reminders_paused?: boolean;
   created_at: string;
+  /** Set on rows synced from a bank or accounting account (migration 0005). */
+  integration_id?: string | null;
+  external_id?: string | null;
 }
 
 export interface Payment {
@@ -243,6 +246,8 @@ export interface Expense {
   receipt_path: string | null;
   source: DataSource;
   created_at: string;
+  integration_id?: string | null;
+  external_id?: string | null;
 }
 
 /** Aggregated or imported figures: cash balances, payables, historical totals. */
@@ -254,6 +259,41 @@ export interface FinancialRecord {
   amount: number;
   category: string | null;
   source: DataSource;
+  created_at: string;
+  integration_id?: string | null;
+  external_id?: string | null;
+}
+
+export interface BankAccount {
+  id: string;
+  business_id: string;
+  integration_id: string;
+  external_id: string;
+  institution_id: string | null;
+  name: string;
+  mask: string | null;
+  type: string;
+  subtype: string | null;
+  currency: string | null;
+  current_balance: number | null;
+  available_balance: number | null;
+  balance_at: string | null;
+  created_at: string;
+}
+
+export interface BankTransaction {
+  id: string;
+  business_id: string;
+  integration_id: string;
+  account_id: string;
+  external_id: string;
+  date: string;
+  name: string;
+  amount: number; // positive = money out, negative = money in
+  currency: string | null;
+  category: string | null;
+  pending: boolean;
+  expense_override: "include" | "exclude" | null;
   created_at: string;
 }
 
@@ -479,6 +519,8 @@ export interface Integration {
   account_email?: string | null;
   connected_by?: string | null;
   share_with_managers?: boolean;
+  /** Bank accounts only: spending counts as expenses. */
+  import_expenses?: boolean;
   ai_access?: boolean;
   sync_status?: "idle" | "running" | "error";
   sync_started_at?: string | null;
@@ -738,6 +780,8 @@ export interface Tables {
   payments: Payment;
   expenses: Expense;
   financial_records: FinancialRecord;
+  bank_accounts: BankAccount;
+  bank_transactions: BankTransaction;
   projects: Project;
   tasks: Task;
   task_assignments: TaskAssignment;

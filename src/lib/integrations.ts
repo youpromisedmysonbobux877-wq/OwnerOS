@@ -41,16 +41,20 @@ export interface IntegrationDef {
 
 export const INTEGRATIONS: IntegrationDef[] = [
   {
-    id: "quickbooks", hub: "finance", availability: "connect_only", name: "QuickBooks Online", category: "Accounting",
-    description: "Import invoices, payments, expenses, and account balances.", access: "Read-only accounting data",
+    id: "quickbooks", hub: "finance", availability: "available", name: "QuickBooks Online", category: "Accounting",
+    description: "Keeps invoices, payments, expenses, cash and unpaid bills up to date from your books.", access: "Read-only accounting data",
     auth: "oauth2", scopes: ["com.intuit.quickbooks.accounting"], readOnly: true,
+    capabilities: ["Syncs the last 24 months of invoices, payments, purchases and bills, then only what changed", "Matches customers to your clients, and adds any that are missing", "Makes monthly revenue and expenses agree with QuickBooks' Profit and Loss, including payroll and journal entries", "Shows bank balances and unpaid bills"],
+    permissions: ["QuickBooks has one accounting permission that covers reading and writing (com.intuit.quickbooks.accounting). OwnerOS only reads."],
     env: [{ name: "QUICKBOOKS_CLIENT_ID", note: "From the Intuit Developer app" }, { name: "QUICKBOOKS_CLIENT_SECRET", note: "Server only" }, { name: "QUICKBOOKS_ENVIRONMENT", note: "sandbox or production" }],
     docs: "https://developer.intuit.com/app/developer/qbo/docs/develop/authentication-and-authorization/oauth-2.0",
   },
   {
-    id: "xero", hub: "finance", availability: "connect_only", name: "Xero", category: "Accounting",
-    description: "Import invoices, bills, bank transactions, and reports.", access: "Read-only accounting data",
-    auth: "oauth2", scopes: ["offline_access", "accounting.transactions.read", "accounting.reports.read", "accounting.contacts.read"], readOnly: true,
+    id: "xero", hub: "finance", availability: "available", name: "Xero", category: "Accounting",
+    description: "Keeps invoices, payments, bills, spending and cash up to date from your books.", access: "Read-only accounting data",
+    auth: "oauth2", scopes: ["offline_access", "accounting.invoices.read", "accounting.payments.read", "accounting.banktransactions.read", "accounting.contacts.read", "accounting.settings.read", "accounting.reports.profitandloss.read", "accounting.reports.banksummary.read"], readOnly: true,
+    capabilities: ["Syncs the last 24 months of invoices, payments, bills and spending, then only what changed", "Matches customers to your clients, and adds any that are missing", "Makes monthly revenue and expenses agree with Xero's Profit and Loss, including payroll and journals", "Shows bank balances and unpaid bills"],
+    permissions: ["Read invoices, bills, payments and bank transactions", "Read contacts and your organisation's settings (currency and account names)", "Read the Profit and Loss and Bank Summary reports"],
     env: [{ name: "XERO_CLIENT_ID", note: "From the Xero developer portal" }, { name: "XERO_CLIENT_SECRET", note: "Server only" }],
     docs: "https://developer.xero.com/documentation/guides/oauth2/auth-flow",
   },
@@ -62,10 +66,12 @@ export const INTEGRATIONS: IntegrationDef[] = [
     docs: "https://docs.stripe.com/connect/oauth-reference",
   },
   {
-    id: "plaid", hub: "finance", availability: "planned", name: "Plaid", category: "Banking",
+    id: "plaid", hub: "finance", availability: "available", multiAccount: true, name: "Bank accounts (Plaid)", category: "Banking",
     description: "Read balances and transactions from supported bank accounts.", access: "Read-only balances and transactions — no transfers",
     auth: "link", scopes: ["transactions", "balance"], readOnly: true,
-    env: [{ name: "PLAID_CLIENT_ID", note: "From the Plaid dashboard" }, { name: "PLAID_SECRET", note: "Server only" }, { name: "PLAID_ENV", note: "sandbox, development, or production" }],
+    capabilities: ["Shows balances and up to 24 months of transactions, updated as your bank reports them", "Keeps your cash balance current", "Counts settled spending as expenses when no accounting service is connected. Transfers and card payments are left out."],
+    permissions: ["Read account names, last digits and balances", "Read transactions. OwnerOS never sees your bank password and can't move money."],
+    env: [{ name: "PLAID_CLIENT_ID", note: "From the Plaid dashboard" }, { name: "PLAID_SECRET", note: "Server only" }, { name: "PLAID_ENV", note: "sandbox or production" }],
     docs: "https://plaid.com/docs/link/",
   },
   {

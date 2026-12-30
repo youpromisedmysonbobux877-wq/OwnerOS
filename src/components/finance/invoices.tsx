@@ -15,6 +15,7 @@ import { EmptyState, Field, LoadingBlock, SourceBadge } from "@/components/app/p
 import { SimpleSelect } from "@/components/forms/form-utils";
 import { InvoiceForm } from "@/components/forms/invoice-form";
 import { InvoiceOnline, useSendInvoice } from "./online-payments";
+import { syncedFrom } from "@/lib/bank-link";
 import { useStore, useTable } from "@/lib/data/store";
 import { useSession } from "@/lib/session";
 import { invoiceBalance, invoiceState, daysOverdue, type InvoiceState } from "@/lib/finance";
@@ -102,7 +103,9 @@ function InvoiceDetail({ invoice, onClose, onEdit, onPay }: { invoice: Invoice |
   const clients = useTable("clients").data;
   const payments = useTable("payments").data;
   const cur = business?.currency ?? "USD";
+  const integrations = useTable("integrations").data;
   if (!invoice) return null;
+  const synced = syncedFrom(invoice, integrations);
   const st = invoiceState(invoice);
   const client = clients.find((c) => c.id === invoice.client_id);
   const pays = payments.filter((p) => p.invoice_id === invoice.id).sort((a, b) => b.paid_at.localeCompare(a.paid_at));
@@ -141,8 +144,9 @@ function InvoiceDetail({ invoice, onClose, onEdit, onPay }: { invoice: Invoice |
           <InvoiceOnline key={invoice.id} invoice={invoice} open={["open", "partial", "overdue"].includes(st)} />
           {invoice.notes && <div><div className="mb-1 text-[12.5px] font-medium">Notes</div><p className="text-[13px] text-muted-foreground">{invoice.notes}</p></div>}
           <div className="flex flex-wrap gap-2">
-            {["open", "partial", "overdue"].includes(st) && <Button size="sm" onClick={() => onPay(invoice)}><Wallet className="size-3.5" /> Record payment</Button>}
-            {st !== "void" && <Button size="sm" variant="outline" onClick={() => onEdit(invoice)}><Pencil className="size-3.5" /> Edit</Button>}
+            {synced && <p className="w-full text-xs text-muted-foreground">This invoice comes from {synced}. Change it or record payments there, and OwnerOS updates on the next sync.</p>}
+            {!synced && ["open", "partial", "overdue"].includes(st) && <Button size="sm" onClick={() => onPay(invoice)}><Wallet className="size-3.5" /> Record payment</Button>}
+            {!synced && st !== "void" && <Button size="sm" variant="outline" onClick={() => onEdit(invoice)}><Pencil className="size-3.5" /> Edit</Button>}
             <Button size="sm" variant="outline" onClick={() => invoicePdf(invoice, client?.company ?? client?.name ?? "Client", business?.name ?? "", cur)}><FileDown className="size-3.5" /> PDF</Button>
           </div>
         </div>
@@ -156,6 +160,8 @@ export function InvoicesPanel() {
   const { business } = useSession();
   const { data: invoices, loading } = useTable("invoices");
   const clients = useTable("clients").data;
+  const integrations = useTable("integrations").data;
+  const locked = (i: Invoice) => !!syncedFrom(i, integrations);
   const cur = business?.currency ?? "USD";
   const [filter, setFilter] = React.useState<(typeof FILTERS)[number]["id"]>("all");
   const [q, setQ] = React.useState("");
@@ -216,14 +222,14 @@ export function InvoicesPanel() {
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label="Invoice actions"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        {["open", "partial", "overdue"].includes(st) && <DropdownMenuItem onClick={() => setPaying(i)}><Wallet className="size-3.5" /> Record payment</DropdownMenuItem>}
+                        {!locked(i) && ["open", "partial", "overdue"].includes(st) && <DropdownMenuItem onClick={() => setPaying(i)}><Wallet className="size-3.5" /> Record payment</DropdownMenuItem>}
                         {!["void", "paid"].includes(st) && <DropdownMenuItem onClick={() => void send(i)}><Mail className="size-3.5" /> Email to client</DropdownMenuItem>}
-                        {st === "draft" && <DropdownMenuItem onClick={async () => { await store.update("invoices", i.id, { status: "sent" }); toast.success(`${i.number} marked as sent`); }}><Send className="size-3.5" /> Mark as sent</DropdownMenuItem>}
-                        {st !== "void" && <DropdownMenuItem onClick={() => setForm({ open: true, invoice: i })}><Pencil className="size-3.5" /> Edit</DropdownMenuItem>}
+                        {!locked(i) && st === "draft" && <DropdownMenuItem onClick={async () => { await store.update("invoices", i.id, { status: "sent" }); toast.success(`${i.number} marked as sent`); }}><Send className="size-3.5" /> Mark as sent</DropdownMenuItem>}
+                        {!locked(i) && st !== "void" && <DropdownMenuItem onClick={() => setForm({ open: true, invoice: i })}><Pencil className="size-3.5" /> Edit</DropdownMenuItem>}
                         <DropdownMenuItem onClick={() => invoicePdf(i, clientName(i.client_id), business?.name ?? "", cur)}><FileDown className="size-3.5" /> Download PDF</DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        {st !== "void" && st !== "paid" && <DropdownMenuItem onClick={async () => { await store.update("invoices", i.id, { status: "void" }); toast.success(`${i.number} voided`); }}><Ban className="size-3.5" /> Void</DropdownMenuItem>}
-                        {st === "draft" && <ConfirmDialog trigger={<DropdownMenuItem destructive onSelect={(e) => e.preventDefault()}><Trash2 className="size-3.5" /> Delete draft</DropdownMenuItem>} title={`Delete ${i.number}?`} destructive confirmLabel="Delete" onConfirm={async () => { await store.remove("invoices", i.id); toast.success("Draft deleted"); }} />}
+                        {!locked(i) && <DropdownMenuSeparator />}
+                        {!locked(i) && st !== "void" && st !== "paid" && <DropdownMenuItem onClick={async () => { await store.update("invoices", i.id, { status: "void" }); toast.success(`${i.number} voided`); }}><Ban className="size-3.5" /> Void</DropdownMenuItem>}
+                        {!locked(i) && st === "draft" && <ConfirmDialog trigger={<DropdownMenuItem destructive onSelect={(e) => e.preventDefault()}><Trash2 className="size-3.5" /> Delete draft</DropdownMenuItem>} title={`Delete ${i.number}?`} destructive confirmLabel="Delete" onConfirm={async () => { await store.remove("invoices", i.id); toast.success("Draft deleted"); }} />}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

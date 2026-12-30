@@ -710,6 +710,8 @@ export function buildDemoData(): Db {
     notifications,
     integrations,
     integration_items: [],
+    bank_accounts: [],
+    bank_transactions: [],
     integration_sync_runs: [],
     ai_provider_connections: [],
     ai_preferences: [],
