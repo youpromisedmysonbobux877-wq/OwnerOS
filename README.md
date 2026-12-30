@@ -18,7 +18,7 @@ With no environment variables it runs in **demo mode**: a fictional agency ("Hal
 3. In Supabase Auth, add `{APP_URL}/update-password` as a redirect URL (password resets and invites).
 4. Deploy (Vercel works out of the box). Set the same variables there.
 5. Optional: add `AI_GATEWAY_API_KEY` for OwnerOS AI, and the credentials for each integration you want. Until then, the AI uses built-in rules over your own data and says so.
-6. Optional: set `CRON_SECRET` so the daily jobs (`vercel.json`: background sync and invoice reminders) can run.
+6. Optional: set `CRON_SECRET` so the daily jobs (`vercel.json`: background sync, invoice reminders and the weekly summary email) can run.
 7. Optional: for outgoing email, verify a domain in [Resend](https://resend.com) and set `RESEND_API_KEY` and `EMAIL_FROM`.
 
 ## What's inside
@@ -36,7 +36,7 @@ With no environment variables it runs in **demo mode**: a fictional agency ("Hal
 - **Row-level security on every table** (forced). Employees can read only their own record, tasks, time, timesheets and documents shared with employees. Financial tables are owner-only.
 - **Server-side secrets only.** OAuth tokens are encrypted with AES-256-GCM before storage, in a table no browser client can read. OAuth uses signed, expiring state plus an httpOnly nonce cookie.
 - **Money stays yours.** Accounting and bank integrations request read scopes. Online invoice payments go from the client to the business's own Stripe account through Stripe Checkout; OwnerOS never sees card details and its key can't pay out or refund. Payments are recorded only after Stripe confirms them, once each.
-- **No surprise email.** The AI only drafts. OwnerOS sends email when you press send, or on a schedule the owner switched on (late-invoice reminders are off by default).
+- **No surprise email.** The AI only drafts. OwnerOS sends email when you press send, or on a schedule the owner switched on (late-invoice reminders and the weekly summary to yourself are off by default).
 - **AI guardrails.** Answers come only from your data via tools that respect your role. It proposes tasks; you confirm each one. Tool data is treated as data, not instructions.
 - **Audit log** for time edits, timesheet decisions, permission changes and connections.
 - **Time is not automatically payable.** Hours become payable only after a timesheet is approved.
@@ -104,6 +104,15 @@ Financials → Online payments. The owner pastes a Stripe key limited to two per
 - Not covered: refunds are not deducted automatically (the owner gets a notification), and invoices synced from accounting software have no pay link or reminders.
 - `APP_URL` must be the public HTTPS address, and `/pay` and `/api/payments/webhook` must be reachable without a Vercel login.
 
+## Weekly summary email
+
+Owners turn it on in Settings → Notifications, pick a day, preview it, or send themselves one. It covers the seven full days before that day: what changed compared with the week before, who owes money, and what to do next. It is off by default.
+
+- Every figure is computed from the business's records. AI only writes the opening lines and the reason beside each step. If it is unavailable, or its text contains a figure that isn't in the facts, plain built-in wording is used.
+- AI provider, spending limit and data sharing follow the person's settings in Integrations → AI providers ("Weekly summary email").
+- `/api/weekly-summary/cron` runs daily at 12:00 UTC and sends the summaries due that day in each owner's time zone. Each week is sent at most once. Failures are retried on the next two days.
+- It needs migration `0006_weekly_summary.sql`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_URL` and the email-sending variables.
+
 ## Tests
 
 ```bash
@@ -114,6 +123,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/payments.sql      # on its own fresh d
 # online payments against a real database API: see supabase/tests/payments_api_setup.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/client_portal_rls.sql   # on a fresh database
 psql -v ON_ERROR_STOP=1 -f supabase/tests/bank_accounting_rls.sql   # on its own fresh database
+psql -v ON_ERROR_STOP=1 -f supabase/tests/weekly_summary_rls.sql   # on a fresh database
 ```
 
 ## Stack

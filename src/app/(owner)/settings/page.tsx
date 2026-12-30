@@ -18,6 +18,7 @@ import { useQuickActions } from "@/components/forms/quick-actions";
 import { Connections } from "@/components/integrations/connections";
 import { AiProviders } from "@/components/integrations/ai-providers";
 import { PoliciesPanel } from "@/components/team/ops";
+import { WeeklySummaryCard } from "@/components/settings/weekly-summary";
 import { useStore, useTable } from "@/lib/data/store";
 import { useSession } from "@/lib/session";
 import { useSettings } from "@/lib/hooks";
@@ -130,6 +131,7 @@ function NotificationsTab() {
   const wSum = w.recency + w.payments + w.engagement + w.pipeline;
   return (
     <div className="grid max-w-3xl gap-4">
+      {owner && <WeeklySummaryCard />}
       <SectionCard title="Smart alerts" description="Choose which alerts appear in your briefing, dashboard, and notifications.">
         <div className="divide-y">
           {ALERT_TYPES.map((a) => (
@@ -205,7 +207,7 @@ function SecurityTab() {
       </SectionCard>
       <SectionCard title="How your data is protected">
         <ul className="grid gap-2 text-[13px] text-muted-foreground">
-          {["Every table is protected by row-level security, so each business's data is isolated and every request is checked on the server.", "Employees can only see their own work, time, and the documents shared with them. Financials, client records, and other employees' details are off-limits.", "Connected-account tokens are encrypted on the server and never sent to the browser. Accounting and bank connections are read-only.", "OwnerOS never moves your money. Clients pay invoices directly to your own Stripe account. Email goes out only when you press send, or on a schedule you switched on, such as late-invoice reminders.", "Sensitive changes, such as time edits, timesheet decisions, invoices, expenses, and team changes, are written to an audit trail.", "All traffic is encrypted in transit (HTTPS), and stored data is encrypted at rest by the database provider."].map((t) => <li key={t} className="flex gap-2"><ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-success" />{t}</li>)}
+          {["Every table is protected by row-level security, so each business's data is isolated and every request is checked on the server.", "Employees can only see their own work, time, and the documents shared with them. Financials, client records, and other employees' details are off-limits.", "Connected-account tokens are encrypted on the server and never sent to the browser. Accounting and bank connections are read-only.", "OwnerOS never moves your money. Clients pay invoices directly to your own Stripe account. Email goes out only when you press send, or on a schedule you switched on, such as late-invoice reminders or your weekly summary.", "Sensitive changes, such as time edits, timesheet decisions, invoices, expenses, and team changes, are written to an audit trail.", "All traffic is encrypted in transit (HTTPS), and stored data is encrypted at rest by the database provider."].map((t) => <li key={t} className="flex gap-2"><ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-success" />{t}</li>)}
         </ul>
       </SectionCard>
     </div>

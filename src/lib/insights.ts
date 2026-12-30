@@ -147,6 +147,15 @@ export interface InsightInput {
   projects: Project[];
 }
 
+/** Maps each insight kind to the alert preference that controls it (Settings → Notifications). */
+export const ALERT_PREF: Record<string, string> = {
+  invoice_overdue: "overdue_invoices", expense_spike: "expense_spikes", revenue_decline: "revenue_decline",
+  client_stale: "client_followups", follow_up_due: "client_followups", proposal_follow_up: "client_followups",
+  deadline: "task_deadlines", tasks_overdue: "task_deadlines", project_behind: "task_deadlines",
+  forgot_clock_out: "time_alerts", time_flag: "time_alerts", timesheet_approval: "time_alerts",
+  meeting: "meetings", document_expiring: "documents", goal_at_risk: "goals", email_action: "emails",
+};
+
 export function computeInsights(x: InsightInput, today = new Date()): Insight[] {
   const out: Insight[] = [];
   const money = (n: number) => formatMoney(n, x.currency);

@@ -100,6 +100,7 @@ export const AI_CHOICE_LABEL: Record<AiChoice, string> = { owneros: "OwnerOS AI"
 export const AI_TASKS = [
   { id: "chat", label: "Assistant chat", desc: "Questions in OwnerOS AI" },
   { id: "email_draft", label: "Email replies", desc: "Drafting replies in Inbox Highlights" },
+  { id: "weekly_summary", label: "Weekly summary email", desc: "Opening lines of the summary emailed to you" },
 ] as const;
 export type AiTaskId = (typeof AI_TASKS)[number]["id"];
 
