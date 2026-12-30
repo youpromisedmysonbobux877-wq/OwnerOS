@@ -9,11 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { OverviewPanel, AnalyticsPanel, ForecastPanel, FinanceReportsPanel } from "@/components/finance/panels";
 import { InvoicesPanel } from "@/components/finance/invoices";
+import { OnlinePaymentsPanel } from "@/components/finance/online-payments";
 import { ExpensesPanel } from "@/components/finance/expenses";
 import { DataImport } from "@/components/import/data-import";
 import { Connections } from "@/components/integrations/connections";
 
-const TABS = [["overview", "Overview"], ["analytics", "Analytics"], ["forecast", "Forecast"], ["invoices", "Invoices"], ["expenses", "Expenses"], ["reports", "Reports"], ["sources", "Data sources"]] as const;
+const TABS = [["overview", "Overview"], ["analytics", "Analytics"], ["forecast", "Forecast"], ["invoices", "Invoices"], ["payments", "Online payments"], ["expenses", "Expenses"], ["reports", "Reports"], ["sources", "Data sources"]] as const;
 
 function Inner() {
   const params = useSearchParams();
@@ -24,7 +25,7 @@ function Inner() {
     <>
       <PageHeader
         title="Financial Command Center"
-        description="Revenue, spending, cash, and where it's heading. Read-only by design: OwnerOS never moves money."
+        description="Revenue, spending, cash, and where it's heading. OwnerOS never moves your money: clients pay your own Stripe account directly."
         actions={<Button variant="outline" size="sm" onClick={() => setImporting(true)}><Upload className="size-3.5" /> Import</Button>}
       />
       <Tabs value={tab} onValueChange={(t) => router.replace(`/financials?tab=${t}`, { scroll: false })}>
@@ -33,6 +34,7 @@ function Inner() {
         <TabsContent value="analytics"><AnalyticsPanel /></TabsContent>
         <TabsContent value="forecast"><ForecastPanel /></TabsContent>
         <TabsContent value="invoices"><InvoicesPanel /></TabsContent>
+        <TabsContent value="payments"><OnlinePaymentsPanel /></TabsContent>
         <TabsContent value="expenses"><ExpensesPanel /></TabsContent>
         <TabsContent value="reports"><FinanceReportsPanel /></TabsContent>
         <TabsContent value="sources">
