@@ -1,6 +1,7 @@
 /* Demo dataset for OwnerOS. Every value here is fictional sample data and the UI labels it "Demo data".
    Dates are generated relative to today so the demo always looks current. */
 import { addDays, addMonths, format, startOfMonth, subDays, subMonths, setHours, setMinutes, startOfWeek } from "date-fns";
+import { DEFAULT_HOURS } from "../booking";
 import type { Business, Tables, TableName, InvoiceItem } from "../types";
 
 export const DEMO_BUSINESS_ID = "demo-business";
@@ -663,6 +664,31 @@ export function buildDemoData(): Db {
 
   const integrations: Tables["integrations"][] = [];
 
+  // ---------- Online booking ----------
+  const booking_pages: Tables["booking_pages"][] = [{
+    ...base, id: "bp-1", slug: "halcyon-studio", enabled: true, title: "Book time with Halcyon Studio", intro: "Pick a time that suits you and we'll take it from there.",
+    timezone: typeof Intl === "undefined" ? "UTC" : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", hours: DEFAULT_HOURS, blocked_dates: [], slot_step_minutes: 30, buffer_minutes: 15,
+    min_notice_minutes: 240, max_days_ahead: 60, calendar_integration_id: null, send_invites: true, updated_at: created,
+  }];
+  const booking_services: Tables["booking_services"][] = [
+    { ...base, id: "bs-1", name: "Intro call", description: "Tell us what you're working on and see if we're a fit.", duration_minutes: 30, price_label: "Free", location: "Video call", active: true, position: 0 },
+    { ...base, id: "bs-2", name: "UX consultation", description: "A working session on one page or flow.", duration_minutes: 60, price_label: "$180", location: "Austin studio, 1200 E 6th St", active: true, position: 1 },
+  ];
+  const nextWeekday = (n: number) => { let day = 1; for (let left = n; ; day++) { const w = addDays(today, day).getDay(); if (w !== 0 && w !== 6 && --left === 0) return day; } };
+  const booked = (name: string, email: string, day: number, h: number, service: (typeof booking_services)[number], notes: string | null): Tables["bookings"] => {
+    const event = { ...ev(`${service.name} with ${name}`, day, h, service.duration_minutes, null, ["e-alex"], service.location ?? null), notes };
+    events.push(event as (typeof events)[number]);
+    return {
+      ...base, id: id("bk"), service_id: service.id, service_name: service.name, client_id: null, event_id: event.id, name, email, phone: null, notes, start_at: event.start_at, end_at: event.end_at,
+      location: service.location, timezone: booking_pages[0].timezone, status: "confirmed", cancelled_at: null, cancelled_by: null, manage_token: id("bt"), calendar_integration_id: null,
+      external_event_id: null, calendar_status: "none", calendar_error: null, invited: false, emailed: false,
+    };
+  };
+  const bookings: Tables["bookings"][] = [
+    booked("Rosa Delgado", "rosa@fernwood.example", nextWeekday(2), 13, booking_services[0], "We're opening a second location and need a new site."),
+    booked("Theo Park", "theo@parkandco.example", nextWeekday(3), 9, booking_services[1], null),
+  ];
+
   const notifications: Tables["notifications"][] = [
     { ...base, id: id("n"), user_id: null, employee_id: null, kind: "timesheet_submitted", title: "3 timesheets need approval", body: "Priya, Sam and Lena submitted last week's timesheets.", link: "/team?tab=timesheets", read: false, created_at: iso(subDays(now, 1)) },
     { ...base, id: id("n"), user_id: null, employee_id: null, kind: "task_completed", title: "Bloom checkout UX review completed", body: "Maya Chen marked the task complete.", link: "/tasks", read: false, created_at: iso(subDays(now, 1)) },
@@ -738,5 +764,8 @@ export function buildDemoData(): Db {
       { ...base, id: "cm-2", client_id: "c-northwind", from_client: false, author_name: "Alex Morgan", body: "Hi Olivia, I've sent over the quote for the patient portal redesign. Happy to walk you through it.", read_at: iso(subDays(now, 2)), created_at: iso(subDays(now, 3)) },
     ],
     role_permissions: [{ ...base, id: id("rp"), role: "manager" as const, permission: "approve_timesheets", allowed: true }],
+    booking_pages,
+    booking_services,
+    bookings,
   };
 }

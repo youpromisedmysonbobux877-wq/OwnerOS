@@ -444,7 +444,7 @@ export function IntegrationsHub() {
     <>
       <div className="mb-4 flex items-start gap-3 surface rounded-xl border px-4 py-3 text-[13px]">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" />
-        <p className="text-muted-foreground">Accounts connect through each provider&apos;s official sign-in. OwnerOS asks only for the permissions listed on each card, keeps tokens encrypted on the server, and never edits documents or moves money without your confirmation. Email goes out only when you send it or switch on a schedule.</p>
+        <p className="text-muted-foreground">Accounts connect through each provider&apos;s official sign-in. OwnerOS asks only for the permissions listed on each card, keeps tokens encrypted on the server, and never edits documents or moves money without your confirmation. Email goes out only when you send it or switch on a schedule. If you take online bookings, it also adds them to the calendar you choose and sends the client an invitation.</p>
       </div>
       <Tabs value={tab} onValueChange={go}>
         <div className="-mx-1 mb-4 overflow-x-auto px-1 scrollbar-thin">
