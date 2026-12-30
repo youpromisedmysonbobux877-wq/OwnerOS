@@ -14,14 +14,31 @@ import { SimpleSelect } from "@/components/forms/form-utils";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { EmptyState, ErrorState, Spinner } from "@/components/app/primitives";
 import { FullScreenLoader } from "@/components/providers/guards";
-import { invoicePdf, STATE_BADGE } from "@/components/finance/invoices";
+import { STATE_BADGE } from "@/components/finance/invoices";
 import { errorText, FileShare, LineItems, MessageThread, quoteBadge, shortDate, usePoll } from "@/components/client-portal/shared";
 import { demoPortalApi, exactMoney, getPendingInvite, livePortalApi, type Portal, type PortalApi, type PortalData, type PortalInvoice, type PortalQuote } from "@/lib/client-portal";
 import { invoiceBalance, invoiceState } from "@/lib/finance";
+import { exportPdf } from "@/lib/pdf";
 import { useSession } from "@/lib/session";
 import type { Invoice } from "@/lib/types";
 
 const asInvoice = (i: PortalInvoice) => ({ ...i, notes: null }) as unknown as Invoice;
+
+/** Same layout as the owner's invoice PDF, but with exact amounts: clients pay from this. */
+function clientInvoicePdf(inv: PortalInvoice, portal: Portal) {
+  const money = (n: number) => exactMoney(n, portal.currency);
+  const sub = inv.items.reduce((s, i) => s + i.quantity * i.unit_price, 0);
+  return exportPdf({
+    title: `Invoice ${inv.number}`,
+    subtitle: `Billed to ${portal.client_name} · Issued ${shortDate(inv.issue_date)} · Due ${shortDate(inv.due_date)}`,
+    businessName: portal.business_name,
+    filename: `${inv.number}.pdf`,
+    sections: [
+      { table: { head: ["Description", "Qty", "Unit price", "Amount"], align: ["left", "right", "right", "right"], body: inv.items.map((i) => [i.description, i.quantity, money(i.unit_price), money(i.quantity * i.unit_price)]) } },
+      { table: { head: ["", "Amount"], align: ["left", "right"], body: [["Subtotal", money(sub)], [`Tax (${inv.tax_rate}%)`, money(inv.total - sub)], ["Total", money(inv.total)], ["Paid", money(inv.amount_paid)], ["Balance due", money(invoiceBalance(asInvoice(inv)))]] } },
+    ],
+  });
+}
 
 function InvoiceCard({ inv, portal }: { inv: PortalInvoice; portal: Portal }) {
   const [open, setOpen] = React.useState(false);
@@ -49,7 +66,7 @@ function InvoiceCard({ inv, portal }: { inv: PortalInvoice; portal: Portal }) {
       <div className="mt-3 flex flex-wrap gap-2">
         {inv.pay_path && <Button size="sm" asChild><a href={inv.pay_path}><CreditCard className="size-3.5" /> Pay {exactMoney(balance, portal.currency)}</a></Button>}
         <Button size="sm" variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide details" : "View details"}</Button>
-        <Button size="sm" variant="ghost" onClick={() => void invoicePdf(full, portal.client_name, portal.business_name, portal.currency).catch(() => toast.error("Couldn't create the PDF."))}><FileDown className="size-3.5" /> PDF</Button>
+        <Button size="sm" variant="ghost" onClick={() => void clientInvoicePdf(inv, portal).catch(() => toast.error("Couldn't create the PDF."))}><FileDown className="size-3.5" /> PDF</Button>
       </div>
     </Card>
   );
