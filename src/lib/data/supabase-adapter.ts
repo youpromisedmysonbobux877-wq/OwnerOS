@@ -7,6 +7,7 @@ const ORDER: Partial<Record<TableName, string>> = {
   emails: "received_at",
   time_entries: "clock_in",
   ai_messages: "created_at",
+  integration_sync_runs: "started_at",
 };
 
 export class SupabaseAdapter implements DataAdapter {
@@ -72,6 +73,11 @@ export class SupabaseAdapter implements DataAdapter {
 
   async flagEntry(_businessId: string, entryId: string, reason: string): Promise<void> {
     const { error } = await this.sb.rpc("flag_time_entry", { p_entry: entryId, p_reason: reason });
+    if (error) throw new Error(error.message);
+  }
+
+  async retryAutomation(runId: string): Promise<void> {
+    const { error } = await this.sb.rpc("retry_automation_run", { p_run: runId });
     if (error) throw new Error(error.message);
   }
 

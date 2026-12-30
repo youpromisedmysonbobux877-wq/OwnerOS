@@ -28,6 +28,8 @@ export interface DataAdapter {
   ): Promise<ClockResult>;
   /** Employee flags one of their own entries for correction (server function in live mode). */
   flagEntry(businessId: string, entryId: string, reason: string): Promise<void>;
+  /** Runs a failed or skipped automation again for the same record. */
+  retryAutomation(runId: string): Promise<void>;
   uploadFile(businessId: string, file: File, folder: string): Promise<string>;
   fileUrl(path: string): Promise<string | null>;
 }

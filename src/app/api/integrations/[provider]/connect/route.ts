@@ -11,9 +11,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
     rateLimit(`connect:${ctx.userId}`, 10, 60_000);
     const missing = missingEnv(provider);
     if (missing.length) return json({ error: `${def.name} isn't configured on the server yet.`, missing }, 412);
-    if (!PROVIDERS[provider]) return json({ error: `${def.name} connects through its own secure widget, which still needs to be added.` }, 501);
+    if (def.availability === "planned" || !PROVIDERS[provider]) return json({ error: provider === "plaid" ? `${def.name} connects through its own secure widget, which still needs to be added.` : `${def.name} isn't available yet.` }, 501);
+    const opts = (await req.json().catch(() => ({}))) as { returnTo?: string };
     const nonce = randomToken();
-    const state = signState({ b: ctx.businessId, u: ctx.userId, p: provider, n: nonce, exp: Date.now() + 10 * 60_000 });
+    const state = signState({ b: ctx.businessId, u: ctx.userId, p: provider, n: nonce, exp: Date.now() + 10 * 60_000, ...(opts.returnTo === "hub" ? { r: "hub" as const } : {}) });
     const res = json({ url: authorizeUrl(req, provider, state) });
     res.headers.append("Set-Cookie", `owneros_oauth=${nonce}; Path=/api/integrations; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
     return res;

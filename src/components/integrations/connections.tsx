@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { useSession } from "@/lib/session";
 import { useStore, useTable } from "@/lib/data/store";
-import { INTEGRATIONS, type IntegrationDef } from "@/lib/integrations";
+import { INTEGRATIONS, LEGACY_CONNECTION_IDS, type IntegrationDef } from "@/lib/integrations";
+import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 
 const MONO: Record<string, string> = { quickbooks: "QB", xero: "X", stripe: "S", plaid: "P", gmail: "G", outlook: "O", google_calendar: "GC", microsoft_calendar: "MC", hubspot: "H" };
@@ -19,7 +20,7 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
   const { data: rows } = useTable("integrations");
   const [info, setInfo] = React.useState<IntegrationDef | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
-  const defs = INTEGRATIONS.filter((d) => !categories || categories.includes(d.category));
+  const defs = INTEGRATIONS.filter((d) => LEGACY_CONNECTION_IDS.includes(d.id) && (!categories || categories.includes(d.category)));
   const groups = Array.from(new Set(defs.map((d) => d.category)));
   const isOwner = role === "owner";
 
@@ -58,6 +59,7 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" />
         <p className="text-muted-foreground">
           Connections use each provider&apos;s official sign-in (OAuth). OwnerOS asks for <span className="font-medium text-foreground">read-only access wherever possible</span>, stores tokens encrypted on the server, and never moves money or sends email on its own. You can disconnect at any time.
+          {" "}<Link href="/integrations" className="font-medium text-brand underline-offset-2 hover:underline">Open Integrations</Link> for Google Drive, Docs, Sheets, OneDrive, Excel, Teams, extra accounts and AI providers.
         </p>
       </div>
       {groups.map((g) => (
@@ -65,7 +67,7 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
           <div className="mb-2 text-xs font-medium text-muted-foreground">{g}</div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {defs.filter((d) => d.category === g).map((d) => {
-              const row = rows.find((r) => r.provider === d.id);
+              const row = rows.find((r) => r.provider === d.id && r.status !== "disconnected") ?? rows.find((r) => r.provider === d.id);
               const connected = row?.status === "connected";
               return (
                 <div key={d.id} className="flex gap-3 surface rounded-xl border p-4">
@@ -73,7 +75,7 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[13.5px] font-medium">{d.name}</span>
-                      {connected ? <Badge variant="success">Connected</Badge> : row?.status === "error" ? <Badge variant="danger">Needs attention</Badge> : <Badge variant="outline">Not connected</Badge>}
+                      {connected ? <Badge variant="success">Connected</Badge> : row?.status === "error" || row?.status === "expired" ? <Badge variant="danger">Needs attention</Badge> : <Badge variant="outline">Not connected</Badge>}
                       {d.readOnly && <Badge variant="outline">Read-only</Badge>}
                     </div>
                     <p className="mt-0.5 text-[12.5px] text-muted-foreground">{d.description}</p>

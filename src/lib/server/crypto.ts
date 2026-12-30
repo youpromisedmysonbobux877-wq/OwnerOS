@@ -28,7 +28,18 @@ export function decryptSecret(blob: string): string {
 }
 
 /** Signed, expiring OAuth state. Bound to a nonce that also lives in an httpOnly cookie (CSRF protection). */
-export interface OAuthState { b: string; u: string; p: string; n: string; exp: number }
+export interface OAuthState { b: string; u: string; p: string; n: string; exp: number; /** where to return: "hub" = Integrations page */ r?: "hub" }
+
+/** HMAC for webhook client state / channel tokens, so only providers we subscribed can trigger a sync. */
+export function signValue(value: string): string {
+  return createHmac("sha256", key()).update(`hook.${value}`).digest("base64url");
+}
+export function verifySigned(value: string, mac: string | null | undefined): boolean {
+  if (!mac) return false;
+  const expected = Buffer.from(signValue(value));
+  const given = Buffer.from(mac);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
 
 export function signState(s: OAuthState): string {
   const body = Buffer.from(JSON.stringify(s)).toString("base64url");

@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Building2, LineChart, Sparkles, Users, Phone, Inbox, KanbanSquare, Briefcase, Activity,
-  Target, FolderLock, Telescope, FileBarChart, Settings, Clock, CalendarDays, ListChecks, FolderKanban, History, UserCircle, Timer,
+  Target, FolderLock, Telescope, FileBarChart, Settings, Plug, Clock, CalendarDays, ListChecks, FolderKanban, History, UserCircle, Timer, Zap,
 } from "lucide-react";
 import type { Role } from "@/lib/types";
 
@@ -23,10 +23,12 @@ export const OWNER_NAV: NavItem[] = [
   { href: "/tasks", label: "Tasks & Projects", icon: KanbanSquare, roles: ["owner", "manager"], group: "Operations" },
   { href: "/team", label: "Team Operations", icon: Briefcase, roles: ["owner", "manager"], group: "Operations" },
   { href: "/pulse", label: "Team Pulse", icon: Activity, roles: ["owner", "manager"], group: "Operations" },
+  { href: "/automations", label: "Automations", icon: Zap, roles: ["owner"], group: "Operations" },
   { href: "/goals", label: "Goals & Growth", icon: Target, roles: ["owner", "manager"], group: "Growth" },
   { href: "/vault", label: "Business Vault", icon: FolderLock, roles: ["owner", "manager"], group: "Growth" },
   { href: "/growth", label: "Growth Intelligence", icon: Telescope, roles: ["owner"], group: "Growth" },
   { href: "/reports", label: "Reports", icon: FileBarChart, roles: ["owner", "manager"], group: "Growth" },
+  { href: "/integrations", label: "Integrations", icon: Plug, roles: ["owner", "manager"], group: "System" },
   { href: "/settings", label: "Settings", icon: Settings, roles: ["owner", "manager"], group: "System" },
 ];
 

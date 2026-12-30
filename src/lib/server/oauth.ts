@@ -42,8 +42,14 @@ export const PROVIDERS: Record<string, ProviderConfig> = {
   },
   gmail: google(),
   google_calendar: google(),
+  google_drive: google(),
+  google_docs: google(),
+  google_sheets: google(),
   outlook: microsoft(),
   microsoft_calendar: microsoft(),
+  onedrive: microsoft(),
+  excel: microsoft(),
+  teams: microsoft(),
   hubspot: {
     authorizeUrl: () => "https://app.hubspot.com/oauth/authorize", tokenUrl: () => "https://api.hubapi.com/oauth/v1/token",
     clientId: () => env("HUBSPOT_CLIENT_ID"), clientSecret: () => env("HUBSPOT_CLIENT_SECRET"), clientAuth: "body",
@@ -111,16 +117,67 @@ export async function saveTokens(integrationId: string, businessId: string, t: T
   if (error) throw new HttpError(500, "Couldn't store the connection securely.");
 }
 
-/** Returns a valid access token for a connected provider, refreshing it when it has expired. Server only. */
+/** Returns a valid access token for a connected provider, refreshing it when it has expired. Server only.
+ *  With several accounts of the same service, uses the first one connected (mail drafts pass the exact account). */
 export async function getAccessToken(businessId: string, provider: string): Promise<string> {
   const admin = adminClient();
-  const { data: integ } = await admin.from("integrations").select("id, status").eq("business_id", businessId).eq("provider", provider).maybeSingle();
-  if (!integ || integ.status !== "connected") throw new HttpError(409, "That account isn't connected.");
+  const { data: integ } = await admin.from("integrations").select("id, status").eq("business_id", businessId).eq("provider", provider).eq("status", "connected").order("created_at").limit(1).maybeSingle();
+  if (!integ) throw new HttpError(409, "That account isn't connected.");
+  return getAccessTokenFor(integ.id);
+}
+
+/** Thrown when a provider no longer accepts the stored grant: the person must reconnect. */
+export class ReconnectRequired extends HttpError {
+  constructor(message = "This connection expired or was revoked. Reconnect it in Integrations.") { super(409, message); }
+}
+
+/** Valid access token for one specific connected account. Marks the account "expired" if the refresh grant is dead. */
+export async function getAccessTokenFor(integrationId: string): Promise<string> {
+  const admin = adminClient();
+  const { data: integ } = await admin.from("integrations").select("id, business_id, provider, status").eq("id", integrationId).maybeSingle();
+  if (!integ || integ.status !== "connected") throw new ReconnectRequired("That account isn't connected.");
   const { data: tok } = await admin.from("integration_tokens").select("*").eq("integration_id", integ.id).maybeSingle();
-  if (!tok) throw new HttpError(409, "That connection needs to be set up again.");
+  if (!tok) throw new ReconnectRequired("That connection needs to be set up again.");
   if (!tok.expires_at || new Date(tok.expires_at).getTime() > Date.now()) return decryptSecret(tok.access_token_encrypted);
-  if (!tok.refresh_token_encrypted) throw new HttpError(409, "That connection expired. Reconnect it in My Business.");
-  const fresh = await tokenRequest(provider, { grant_type: "refresh_token", refresh_token: decryptSecret(tok.refresh_token_encrypted) });
-  await saveTokens(integ.id, businessId, { ...fresh, refresh_token: fresh.refresh_token ?? decryptSecret(tok.refresh_token_encrypted) });
+  if (!tok.refresh_token_encrypted) {
+    await markExpired(integ.id, "The access token expired and the provider didn't issue a refresh token.");
+    throw new ReconnectRequired();
+  }
+  let fresh: TokenSet;
+  try {
+    fresh = await tokenRequest(integ.provider, { grant_type: "refresh_token", refresh_token: decryptSecret(tok.refresh_token_encrypted) });
+  } catch (e) {
+    if (e instanceof HttpError && /invalid_grant|unauthorized_client|invalid_client/.test(e.message)) {
+      await markExpired(integ.id, "Access was revoked or expired at the provider.");
+      throw new ReconnectRequired();
+    }
+    throw e;
+  }
+  await saveTokens(integ.id, integ.business_id, { ...fresh, refresh_token: fresh.refresh_token ?? decryptSecret(tok.refresh_token_encrypted) });
   return fresh.access_token;
+}
+
+export async function markExpired(integrationId: string, reason: string) {
+  await adminClient().from("integrations").update({ status: "expired", last_error: reason, last_error_at: new Date().toISOString(), sync_status: "error" }).eq("id", integrationId);
+}
+
+/** Best-effort token revocation at the provider when someone disconnects. */
+export async function revokeAtProvider(provider: string, integrationId: string): Promise<boolean> {
+  const { data: tok } = await adminClient().from("integration_tokens").select("*").eq("integration_id", integrationId).maybeSingle();
+  if (!tok) return false;
+  const token = decryptSecret(tok.refresh_token_encrypted ?? tok.access_token_encrypted);
+  try {
+    if (PROVIDERS[provider]?.tokenUrl().includes("googleapis.com")) {
+      const res = await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token }), signal: AbortSignal.timeout(8000) });
+      return res.ok;
+    }
+    if (provider === "quickbooks") {
+      const p = PROVIDERS.quickbooks;
+      const res = await fetch("https://developer.api.intuit.com/v2/oauth2/tokens/revoke", { method: "POST", headers: { Authorization: `Basic ${Buffer.from(`${p.clientId()}:${p.clientSecret()}`).toString("base64")}`, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ token }), signal: AbortSignal.timeout(8000) });
+      return res.ok;
+    }
+  } catch {
+    /* revocation is best-effort; the stored token is deleted either way */
+  }
+  return false; // Microsoft has no per-token revoke for delegated access: remove the app at myapps.microsoft.com
 }

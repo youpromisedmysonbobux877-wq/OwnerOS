@@ -467,10 +467,103 @@ export interface Integration {
   id: string;
   business_id: string;
   provider: string;
-  status: "connected" | "disconnected" | "error" | "pending";
+  status: "connected" | "disconnected" | "error" | "pending" | "expired";
   account_label: string | null;
   scopes: string[];
   last_synced_at: string | null;
+  created_at: string;
+  /** Added with the connectors hub (migration 0003). Optional so older rows and the demo still type-check. */
+  account_key?: string;
+  account_email?: string | null;
+  connected_by?: string | null;
+  share_with_managers?: boolean;
+  ai_access?: boolean;
+  sync_status?: "idle" | "running" | "error";
+  sync_started_at?: string | null;
+  last_error?: string | null;
+  last_error_at?: string | null;
+  updated_at?: string;
+}
+
+export interface IntegrationItem {
+  id: string;
+  business_id: string;
+  integration_id: string;
+  provider: string;
+  kind: "file" | "event" | "message";
+  external_id: string;
+  title: string;
+  url: string | null;
+  mime_type: string | null;
+  snippet: string | null;
+  owner_name: string | null;
+  modified_at: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  attendees: string[];
+  data: Record<string, unknown>;
+  client_id: string | null;
+  project_id: string | null;
+  deleted: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IntegrationSyncRun {
+  id: string;
+  business_id: string;
+  integration_id: string;
+  trigger: "initial" | "scheduled" | "manual" | "webhook" | "retry";
+  status: "running" | "success" | "error" | "skipped";
+  items_added: number;
+  items_updated: number;
+  items_removed: number;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+  created_at: string;
+}
+
+export interface AiProviderConnection {
+  id: string;
+  business_id: string;
+  user_id: string;
+  provider: string;
+  status: "connected" | "invalid" | "error" | "disconnected";
+  key_hint: string | null;
+  account_info: Record<string, string>;
+  models: { id: string; name?: string }[];
+  default_model: string | null;
+  monthly_limit_usd: number | null;
+  last_verified_at: string | null;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AiPreferences {
+  id: string;
+  business_id: string;
+  user_id: string;
+  default_provider: string;
+  task_providers: Record<string, string>;
+  shared_data: Record<string, boolean>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AiUsage {
+  id: string;
+  business_id: string;
+  user_id: string;
+  provider: string;
+  model: string;
+  feature: string;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number | null;
+  status: "ok" | "error" | "blocked";
+  error: string | null;
   created_at: string;
 }
 
@@ -492,6 +585,9 @@ export interface Email {
   client_id: string | null;
   source: DataSource;
   created_at: string;
+  integration_id?: string | null;
+  needs_reply?: boolean;
+  project_id?: string | null;
 }
 
 export interface AiConversation {
@@ -561,6 +657,52 @@ export interface AuditLog {
   created_at: string;
 }
 
+export type AutomationTrigger = "deal_stage" | "client_status" | "project_completed" | "invoice_paid" | "employee_added";
+
+export interface AutomationTask {
+  title: string;
+  due_days: number | null;
+  priority: Priority;
+  assignee_id: string | null;
+}
+
+export type AutomationAction =
+  | { type: "create_project"; name: string; due_days: number | null }
+  | { type: "create_tasks"; tasks: AutomationTask[] }
+  | { type: "create_invoice"; percent: number; due_days: number }
+  | { type: "update_client"; status: ClientStatus }
+  | { type: "notify"; message: string };
+
+export interface Automation {
+  id: string;
+  business_id: string;
+  name: string;
+  enabled: boolean;
+  trigger_type: AutomationTrigger;
+  trigger_config: { stage?: string; status?: ClientStatus };
+  actions: AutomationAction[];
+  created_at: string;
+}
+
+export interface AutomationResult {
+  type: "project" | "task" | "invoice" | "client" | "notification" | "skipped";
+  id?: string;
+  label: string;
+}
+
+/** Written only by the automation engine (migration 0009), never by the browser. */
+export interface AutomationRun {
+  id: string;
+  business_id: string;
+  automation_id: string;
+  record_id: string;
+  record_label: string;
+  status: "done" | "skipped" | "failed";
+  results: AutomationResult[];
+  error: string | null;
+  created_at: string;
+}
+
 export interface Tables {
   locations: BusinessLocation;
   products: Product;
@@ -590,6 +732,11 @@ export interface Tables {
   documents: DocumentRecord;
   notifications: Notification;
   integrations: Integration;
+  integration_items: IntegrationItem;
+  integration_sync_runs: IntegrationSyncRun;
+  ai_provider_connections: AiProviderConnection;
+  ai_preferences: AiPreferences;
+  ai_usage: AiUsage;
   emails: Email;
   ai_conversations: AiConversation;
   ai_messages: AiMessage;
@@ -597,5 +744,7 @@ export interface Tables {
   competitors: Competitor;
   audit_logs: AuditLog;
   role_permissions: RolePermission;
+  automations: Automation;
+  automation_runs: AutomationRun;
 }
 export type TableName = keyof Tables;

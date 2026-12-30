@@ -16,6 +16,7 @@ import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { SimpleSelect } from "@/components/forms/form-utils";
 import { useQuickActions } from "@/components/forms/quick-actions";
 import { Connections } from "@/components/integrations/connections";
+import { AiProviders } from "@/components/integrations/ai-providers";
 import { PoliciesPanel } from "@/components/team/ops";
 import { useStore, useTable } from "@/lib/data/store";
 import { useSession } from "@/lib/session";
@@ -68,6 +69,7 @@ const MATRIX: [string, boolean, boolean, boolean][] = [
   ["Connect accounts and manage integrations", true, false, false],
   ["Edit business profile and settings", true, false, false],
   ["See the audit trail", true, false, false],
+  ["Set up automations", true, false, false],
   ["Manage clients, deals, and contacts", true, true, false],
   ["Assign tasks and manage projects", true, true, false],
   ["Add and edit employees", true, true, false],
@@ -160,7 +162,7 @@ function NotificationsTab() {
   );
 }
 
-const EXPORT_TABLES: TableName[] = ["clients", "deals", "contacts", "invoices", "payments", "expenses", "financial_records", "projects", "tasks", "employees", "time_entries", "timesheets", "goals", "milestones", "documents", "vendors", "products"];
+const EXPORT_TABLES: TableName[] = ["clients", "deals", "contacts", "invoices", "payments", "expenses", "financial_records", "projects", "tasks", "employees", "time_entries", "timesheets", "goals", "milestones", "documents", "vendors", "products", "automations"];
 
 function DataTab() {
   const { mode, role, business } = useSession();
@@ -224,7 +226,7 @@ function Inner() {
   const router = useRouter();
   const { role } = useSession();
   const owner = role === "owner";
-  const tabs: [string, string][] = [["profile", "Profile"], ...(owner ? ([["business", "Business"]] as [string, string][]) : []), ["team", "Team & permissions"], ["notifications", "Notifications"], ["time", "Time policies"], ...(owner ? ([["connections", "Connections"]] as [string, string][]) : []), ["data", "Data"], ["security", "Security"], ...(owner ? ([["plan", "Plan"]] as [string, string][]) : [])];
+  const tabs: [string, string][] = [["profile", "Profile"], ...(owner ? ([["business", "Business"]] as [string, string][]) : []), ["team", "Team & permissions"], ["notifications", "Notifications"], ["time", "Time policies"], ...(owner ? ([["connections", "Connections"]] as [string, string][]) : []), ["ai", "AI providers"], ["data", "Data"], ["security", "Security"], ...(owner ? ([["plan", "Plan"]] as [string, string][]) : [])];
   const tab = params.get("tab") ?? "profile";
   return (
     <>
@@ -237,6 +239,7 @@ function Inner() {
         <TabsContent value="notifications"><NotificationsTab /></TabsContent>
         <TabsContent value="time"><PoliciesPanel /></TabsContent>
         {owner && <TabsContent value="connections"><Connections /></TabsContent>}
+        <TabsContent value="ai"><AiProviders /></TabsContent>
         <TabsContent value="data"><DataTab /></TabsContent>
         <TabsContent value="security"><SecurityTab /></TabsContent>
         {owner && <TabsContent value="plan"><PlanTab /></TabsContent>}
