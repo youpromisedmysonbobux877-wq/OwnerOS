@@ -40,17 +40,17 @@ export function Connections({ categories }: { categories?: IntegrationDef["categ
   };
 
   const disconnect = async (d: IntegrationDef) => {
-    const row = rows.find((r) => r.provider === d.id);
+    const row = rows.find((r) => r.provider === d.id && r.status !== "disconnected"); // the account this card shows
     if (!row) return;
     if (mode === "live") {
       const token = await accessToken();
-      const res = await fetch(`/api/integrations/${d.id}/disconnect`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "X-Business-Id": business?.id ?? "" } });
+      const res = await fetch(`/api/integrations/${d.id}/disconnect`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "X-Business-Id": business?.id ?? "", "Content-Type": "application/json" }, body: JSON.stringify({ integrationId: row.id }) });
       if (!res.ok) return void toast.error("Couldn't disconnect. Try again.");
       await store.refresh("integrations");
     } else {
       await store.update("integrations", row.id, { status: "disconnected" });
     }
-    toast.success(`${d.name} disconnected. Stored access was revoked.`);
+    toast.success(`${d.name} disconnected. Stored access was deleted.`);
   };
 
   return (

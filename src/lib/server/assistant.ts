@@ -6,16 +6,8 @@ import { loadSnapshot } from "./snapshot-loader";
 import { listCalendar, readItem, readableIntegrations, searchEmails, searchItems } from "./connected-data";
 import { syncStale } from "./sync";
 import { systemPrompt } from "../ai/prompt";
+import { SECTIONS, SECTION_AREA, alertAreas, calendarRange, type Section } from "../ai/sharing";
 import { AI_CHOICE_LABEL, SHARE_AREAS, shareDefaults, type AiChoice, type ShareArea } from "../ai/providers";
-
-export const SECTIONS = ["finance", "clients", "pipeline", "tasks", "team", "goals", "documents", "inbox", "alerts"] as const;
-type Section = (typeof SECTIONS)[number];
-
-/** Which sharing switch controls each snapshot section. Alerts mix several areas, so they need financials and team. */
-const SECTION_AREA: Record<Section, ShareArea[]> = {
-  finance: ["finance"], clients: ["clients"], pipeline: ["clients"], tasks: ["tasks"], team: ["team"],
-  goals: ["goals"], documents: ["documents"], inbox: ["inbox"], alerts: ["finance", "team"],
-};
 
 export interface AssistantSetup { tools: ToolSet; instructions: string; sharedAreas: ShareArea[]; withheld: string[] }
 
@@ -30,16 +22,18 @@ export async function buildAssistant(ctx: AuthContext, choice: AiChoice, opts: {
   const allowed = (a: ShareArea) => !external || prefs[a] === true;
   const sharedAreas = SHARE_AREAS.map((a) => a.id).filter(allowed);
   const withheld = SHARE_AREAS.filter((a) => !allowed(a.id)).map((a) => a.label);
-  const sections = SECTIONS.filter((s) => SECTION_AREA[s].every(allowed));
+  const sections = SECTIONS.filter((s) => s === "alerts" ? sharedAreas.some((a) => a !== "connected") : SECTION_AREA[s].every(allowed));
 
-  const { snapshot, tables } = await loadSnapshot(ctx.sb, ctx.business, ctx.role);
+  // Connected services. Accounts are filtered per person; AI access can be switched off per account.
+  const accounts = await readableIntegrations(ctx, "ai").catch(() => []);
+  const { snapshot, tables } = await loadSnapshot(ctx.sb, ctx.business, ctx.role, { mailboxes: accounts.map((a) => a.id) });
   const tools: ToolSet = {};
 
   if (sections.length) {
     tools.get_business_data = tool({
       description: "Read current data for one area of the business. Returns only what this user is allowed to see.",
       inputSchema: z.object({ section: z.enum(sections as [Section, ...Section[]]) }),
-      execute: async ({ section }) => snapshot[section],
+      execute: async ({ section }) => section === "alerts" ? snapshot.alerts.filter((a) => alertAreas(a).every(allowed)) : snapshot[section],
     });
   }
   if (allowed("documents")) {
@@ -68,8 +62,6 @@ export async function buildAssistant(ctx: AuthContext, choice: AiChoice, opts: {
     execute: async ({ tasks }) => ({ status: "proposed — awaiting the user's confirmation; nothing has been created", tasks }),
   });
 
-  // Connected services. Accounts are filtered per person; AI access can be switched off per account.
-  const accounts = await readableIntegrations(ctx, "ai").catch(() => []);
   const connected = accounts.filter((a) => a.status === "connected");
   const services = connected.map((a) => `${a.provider}${a.account_label ? ` (${a.account_label})` : ""}`);
   const freshen = async (providers: string[]) => {
@@ -92,7 +84,12 @@ export async function buildAssistant(ctx: AuthContext, choice: AiChoice, opts: {
     tools.list_calendar = tool({
       description: "List meetings between two dates from connected Google and Microsoft calendars, plus OwnerOS events, with any matching client record.",
       inputSchema: z.object({ from: z.string().describe("ISO date or datetime"), to: z.string().describe("ISO date or datetime") }),
-      execute: async ({ from, to }) => { await freshen(["google_calendar", "microsoft_calendar"]); return listCalendar(ctx, new Date(from).toISOString(), new Date(to).toISOString()); },
+      execute: async ({ from, to }) => { await freshen(["google_calendar", "microsoft_calendar"]); 
+        const range = calendarRange(from, to);
+        if (!range) return { error: "Use ISO dates, such as 2026-01-31." };
+        const events = await listCalendar(ctx, range.from, range.to, { clients: allowed("clients") });
+        return range.widened ? { ...events, note: "Times are UTC. The search covers those dates in every time zone, so it can include events just before or after: check each start time." } : events;
+      },
     });
     tools.search_files = tool({
       description: "Search connected Google Drive, Docs, Sheets, OneDrive and Excel files by name, or Teams chats (kind: message). Returns item_ids to read.",
