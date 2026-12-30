@@ -14,6 +14,8 @@ export interface IntegrationRow {
   sync_cursor: Record<string, unknown>;
   last_synced_at: string | null;
   webhook: Record<string, unknown>;
+  /** Bank accounts only: count spending as expenses. */
+  import_expenses?: boolean;
 }
 
 export interface ClientRef { id: string; name: string; company: string | null; email: string | null }
@@ -25,7 +27,11 @@ export interface SyncContext {
   /** Upserts deduplicated by (integration, kind, external_id) — the same item is never stored twice. */
   upsertItems(items: ItemInput[]): Promise<{ added: number; updated: number }>;
   removeItems(kind: ItemInput["kind"], externalIds: string[]): Promise<number>;
+  /** After a complete re-listing: marks items of this kind that the listing didn't return as deleted. */
+  removeStale(kind: ItemInput["kind"], listedSince: string, startsFrom?: string): Promise<number>;
   upsertEmails(emails: EmailInput[]): Promise<{ added: number; updated: number }>;
+  /** Applies read/unread changes made in the mailbox to messages already stored. */
+  setUnread(changes: Map<string, boolean>): Promise<number>;
 }
 
 export interface ItemInput {
@@ -66,7 +72,7 @@ export interface ReadResult { title: string; mime: string; text: string; truncat
 
 export interface Connector {
   /** Which account was connected (so several accounts of one service can coexist). */
-  identity(token: string): Promise<Identity>;
+  identity(token: string, hint?: { realmId?: string | null }): Promise<Identity>;
   sync(ctx: SyncContext): Promise<SyncResult>;
   /** Reads one synced item's content on demand (files, sheets, chats). */
   read?(token: string, item: { external_id: string; kind: string; mime_type: string | null; title: string; url: string | null; data: Record<string, unknown> }): Promise<ReadResult>;
@@ -83,8 +89,11 @@ export class ProviderError extends HttpError {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const MAX_TEXT = 20_000;
 
-/** fetch JSON with retries on 429 / 5xx (honouring Retry-After), and errors mapped to what the person can do about them. */
+/** fetch JSON with retries on 429 / 5xx (honouring Retry-After), and errors mapped to what the person can do about them.
+ *  Writes are only retried on 429, where the provider refused them: after a timeout or 5xx the change may already have been made. */
 export async function api<T = Record<string, unknown>>(url: string, token: string, init: RequestInit & { raw?: boolean } = {}, service = "The provider"): Promise<T> {
+  const write = !!init.method && init.method !== "GET";
+  const unsure = `${service} didn't confirm the change, so it may or may not have been made. Check there before trying again.`;
   for (let attempt = 0; ; attempt++) {
     let res: Response;
     try {
@@ -95,10 +104,11 @@ export async function api<T = Record<string, unknown>>(url: string, token: strin
         signal: AbortSignal.timeout(20_000),
       });
     } catch {
+      if (write) throw new ProviderError(502, unsure, "outage");
       if (attempt < 2) { await sleep(500 * 2 ** attempt); continue; }
       throw new ProviderError(502, `${service} couldn't be reached.`, "outage");
     }
-    if ((res.status === 429 || res.status >= 500) && attempt < 3) {
+    if ((res.status === 429 || (res.status >= 500 && !write)) && attempt < 3) {
       const after = Number(res.headers.get("retry-after"));
       await sleep(Math.min(Number.isFinite(after) && after > 0 ? after * 1000 : 800 * 2 ** attempt, 10_000));
       continue;
@@ -114,6 +124,7 @@ export async function api<T = Record<string, unknown>>(url: string, token: strin
     if (res.status === 404) throw new ProviderError(404, `${service} couldn't find that item. It may have been deleted or moved.`, "other");
     if (res.status === 410) throw new ProviderError(410, `${service} reset the sync position.`, "gone");
     if (res.status === 429) throw new ProviderError(429, `${service} is rate limiting requests. OwnerOS will retry later.`, "rate_limit");
+    if (res.status >= 500 && write) throw new ProviderError(502, unsure, "outage");
     if (res.status >= 500) throw new ProviderError(502, `${service} is having an outage. OwnerOS will retry later.`, "outage");
     throw new ProviderError(502, `${service} returned an error (${res.status}).`, "other");
   }
@@ -123,6 +134,10 @@ export const truncate = (t: string, n = MAX_TEXT) => ({ text: t.length > n ? t.s
 
 export const toCsv = (rows: unknown[][], maxRows = 500) =>
   rows.slice(0, maxRows).map((r) => r.map((c) => { const v = c == null ? "" : String(c); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }).join(",")).join("\n");
+
+/** Spreadsheet cells are stored as typed, never run: text that would start a formula gets the apostrophe that marks it as text. */
+export const plainCells = (rows: (string | number)[][]) =>
+  rows.map((r) => r.map((c) => (typeof c === "string" && /^\s*[=+\-@]/.test(c) && !/^\s*[+-]?[\d.,]+%?\s*$/.test(c) ? `'${c}` : c)));
 
 /** Very small HTML → text for email bodies. */
 export const htmlToText = (html: string) => html

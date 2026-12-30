@@ -1,6 +1,7 @@
 import { streamText, convertToModelMessages, isStepCount, createUIMessageStreamResponse, toUIMessageStream, type UIMessage } from "ai";
 import { requireMember, errorResponse, json, rateLimit } from "@/lib/server/auth";
 import { buildAssistant } from "@/lib/server/assistant";
+import { historyForProvider } from "@/lib/ai/sharing";
 import { describeProviderError, enforceLimit, loadPreferences, markInvalid, recordUsage, resolveModel } from "@/lib/server/ai-providers";
 import { appOrigin } from "@/lib/server/oauth";
 
@@ -27,12 +28,15 @@ export async function POST(req: Request) {
     await enforceLimit(ctx, resolved);
 
     const prefs = resolved.external ? await loadPreferences(ctx).catch(() => null) : null;
-    const { tools, instructions } = await buildAssistant(ctx, resolved.choice, { shared: prefs?.shared_data, origin: appOrigin(req) });
+    const { tools, instructions, sharedAreas } = await buildAssistant(ctx, resolved.choice, { shared: prefs?.shared_data, origin: appOrigin(req) });
+
+    // An external provider never receives earlier answers built on data it may not read, such as after switching AI mid-chat.
+    const history = resolved.external ? historyForProvider(messages, sharedAreas) : { messages, omitted: 0 };
 
     const result = streamText({
       model: resolved.model,
-      instructions,
-      messages: await convertToModelMessages(messages),
+      instructions: history.omitted ? `${instructions}\n- Some earlier answers in this chat were left out because they used areas that aren't shared with you. If a question depends on them, say so.` : instructions,
+      messages: await convertToModelMessages(history.messages),
       stopWhen: isStepCount(6),
       tools,
       onError: async ({ error }) => {

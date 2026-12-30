@@ -12,6 +12,7 @@ import { EmptyState, LoadingBlock, SectionCard, SourceBadge } from "@/components
 import { BarList } from "@/components/app/charts";
 import { SimpleSelect } from "@/components/forms/form-utils";
 import { ExpenseForm, EXPENSE_CATEGORIES } from "@/components/forms/expense-form";
+import { syncedFrom } from "@/lib/bank-link";
 import { useStore, useTable } from "@/lib/data/store";
 import { useSession } from "@/lib/session";
 import { useSettings } from "@/lib/hooks";
@@ -24,6 +25,7 @@ export function ExpensesPanel() {
   const { business } = useSession();
   const settings = useSettings();
   const { data: expenses, loading } = useTable("expenses");
+  const integrations = useTable("integrations").data;
   const cur = business?.currency ?? "USD";
   const months = lastMonths(12).reverse();
   const [month, setMonth] = React.useState<string | null>(null);
@@ -86,13 +88,14 @@ export function ExpensesPanel() {
                         <div className="truncate font-medium">{e.vendor ?? "—"}</div>
                         {e.description && <div className="truncate text-xs text-muted-foreground">{e.description}</div>}
                       </TableCell>
-                      <TableCell><div className="flex flex-wrap items-center gap-1"><Badge variant="outline">{e.category}</Badge>{e.recurring && <Badge variant="brand"><Repeat className="size-2.5" />{e.recurrence ?? "recurring"}</Badge>}{e.source === "import" && <SourceBadge source="import" />}</div></TableCell>
+                      <TableCell><div className="flex flex-wrap items-center gap-1"><Badge variant="outline">{e.category}</Badge>{e.recurring && <Badge variant="brand"><Repeat className="size-2.5" />{e.recurrence ?? "recurring"}</Badge>}{e.source === "import" && <SourceBadge source="import" />}{syncedFrom(e, integrations) ? <Badge variant="outline" title="Change it there and OwnerOS updates on the next sync.">From {syncedFrom(e, integrations)}</Badge> : e.source === "connected" && <SourceBadge source="connected" />}</div></TableCell>
                       <TableCell className="tabular text-right">{formatMoney(e.amount, cur)}</TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-0.5">
                           {e.receipt_path && <Button size="icon-sm" variant="ghost" aria-label="View receipt" onClick={() => openReceipt(e.receipt_path!)}><Paperclip className="size-3.5" /></Button>}
+                          {!syncedFrom(e, integrations) && <>
                           <Button size="icon-sm" variant="ghost" aria-label="Edit" onClick={() => setForm({ open: true, expense: e })}><Pencil className="size-3.5" /></Button>
-                          <ConfirmDialog trigger={<Button size="icon-sm" variant="ghost" aria-label="Delete"><Trash2 className="size-3.5" /></Button>} title="Delete this expense?" description="This is recorded in the audit log." destructive confirmLabel="Delete" onConfirm={async () => { await store.remove("expenses", e.id); toast.success("Expense deleted"); }} />
+                          <ConfirmDialog trigger={<Button size="icon-sm" variant="ghost" aria-label="Delete"><Trash2 className="size-3.5" /></Button>} title="Delete this expense?" description="This is recorded in the audit log." destructive confirmLabel="Delete" onConfirm={async () => { await store.remove("expenses", e.id); toast.success("Expense deleted"); }} /></>}
                         </div>
                       </TableCell>
                     </TableRow>

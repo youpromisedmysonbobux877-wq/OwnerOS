@@ -43,12 +43,13 @@ export async function searchEmails(ctx: AuthContext, opts: { query?: string; day
   };
 }
 
-export async function listCalendar(ctx: AuthContext, from: string, to: string) {
+export async function listCalendar(ctx: AuthContext, from: string, to: string, opts: { clients: boolean } = { clients: true }) {
   const ids = (await readableIntegrations(ctx, "ai")).map((i) => i.id);
   const [{ data: items }, { data: internal }, { data: clients }] = await Promise.all([
     ids.length ? ctx.sb.from("integration_items").select("id, provider, integration_id, title, starts_at, ends_at, attendees, owner_name, snippet, url, data, client_id").eq("business_id", ctx.businessId).eq("kind", "event").eq("deleted", false).in("integration_id", ids).gte("starts_at", from).lte("starts_at", to).order("starts_at").limit(100) : Promise.resolve({ data: [] }),
     ctx.sb.from("events").select("id, title, start_at, end_at, client_id, location, notes").eq("business_id", ctx.businessId).gte("start_at", from).lte("start_at", to).order("start_at").limit(100),
-    ctx.sb.from("clients").select("id, name, company, status, next_follow_up, notes").eq("business_id", ctx.businessId),
+    // Left out when the person doesn't share client records with the AI that's asking.
+    opts.clients ? ctx.sb.from("clients").select("id, name, company, status, next_follow_up, notes").eq("business_id", ctx.businessId) : Promise.resolve({ data: [] }),
   ]);
   const byId = new Map((clients ?? []).map((c) => [c.id, c]));
   return {

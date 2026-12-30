@@ -2,6 +2,8 @@ import "server-only";
 import { INTEGRATIONS } from "../integrations";
 import { HttpError, adminClient } from "./auth";
 import { decryptSecret, encryptSecret } from "./crypto";
+import { plaid } from "./connectors/plaid";
+import { xeroConnections } from "./connectors/xero";
 
 interface ProviderConfig {
   authorizeUrl: () => string;
@@ -147,7 +149,12 @@ export async function getAccessTokenFor(integrationId: string): Promise<string> 
   try {
     fresh = await tokenRequest(integ.provider, { grant_type: "refresh_token", refresh_token: decryptSecret(tok.refresh_token_encrypted) });
   } catch (e) {
-    if (e instanceof HttpError && /invalid_grant|unauthorized_client|invalid_client/.test(e.message)) {
+    // The app's own credentials are wrong or expired: nobody's access was revoked, so accounts stay connected and recover once it's fixed.
+    if (e instanceof HttpError && /unauthorized_client|invalid_client/.test(e.message)) {
+      console.error(`${integ.provider}: the provider rejected the server's client ID or secret`);
+      throw new HttpError(502, "The provider rejected OwnerOS's own app credentials. The client ID or secret on the server needs updating; this account doesn't need to reconnect.");
+    }
+    if (e instanceof HttpError && /invalid_grant/.test(e.message)) {
       await markExpired(integ.id, "Access was revoked or expired at the provider.");
       throw new ReconnectRequired();
     }
@@ -161,13 +168,52 @@ export async function markExpired(integrationId: string, reason: string) {
   await adminClient().from("integrations").update({ status: "expired", last_error: reason, last_error_at: new Date().toISOString(), sync_status: "error" }).eq("id", integrationId);
 }
 
+/** The stored token whatever the connection's state, for repairing an expired bank connection. Server only. */
+export async function storedAccessToken(integrationId: string): Promise<string | null> {
+  const { data: tok } = await adminClient().from("integration_tokens").select("access_token_encrypted").eq("integration_id", integrationId).maybeSingle();
+  return tok ? decryptSecret(tok.access_token_encrypted) : null;
+}
+
+/**
+ * Two sets of books would count every invoice and expense twice, so a business connects one accounting company at a time.
+ * Reconnecting the same company is always fine.
+ */
+export async function assertOnlyAccounting(businessId: string, provider: string, accountKey?: string) {
+  if (!["quickbooks", "xero"].includes(provider)) return;
+  const { data } = await adminClient().from("integrations").select("provider, account_key, account_label").eq("business_id", businessId).in("provider", ["quickbooks", "xero"]).in("status", ["connected", "expired"]);
+  const other = (data ?? []).find((i) => i.provider !== provider || (accountKey !== undefined && i.account_key !== accountKey));
+  if (other) throw new HttpError(409, `${other.account_label ?? integrationDef(other.provider).name} is already connected in ${integrationDef(other.provider).name}. Disconnect it and remove its data first, so nothing is counted twice.`);
+}
+
+const isGoogle = (provider: string) => !!PROVIDERS[provider]?.tokenUrl().includes("googleapis.com");
+
+/** Google revokes the person's whole grant for the app, not one token, so another service using the same account would stop working too. */
+async function sharesGoogleGrant(integrationId: string) {
+  const admin = adminClient();
+  const { data: integ } = await admin.from("integrations").select("account_key").eq("id", integrationId).maybeSingle();
+  if (!integ?.account_key) return false;
+  const { data } = await admin.from("integrations").select("id").eq("account_key", integ.account_key).eq("status", "connected").in("provider", Object.keys(PROVIDERS).filter(isGoogle)).neq("id", integrationId).limit(1);
+  return !!data?.length;
+}
+
 /** Best-effort token revocation at the provider when someone disconnects. */
 export async function revokeAtProvider(provider: string, integrationId: string): Promise<boolean> {
   const { data: tok } = await adminClient().from("integration_tokens").select("*").eq("integration_id", integrationId).maybeSingle();
   if (!tok) return false;
   const token = decryptSecret(tok.refresh_token_encrypted ?? tok.access_token_encrypted);
   try {
-    if (PROVIDERS[provider]?.tokenUrl().includes("googleapis.com")) {
+    if (provider === "plaid") { await plaid("/item/remove", { access_token: token }); return true; }
+    if (provider === "xero") {
+      // Remove only this organisation: revoking the whole grant would also cut off other organisations from the same sign-in.
+      const { data: integ } = await adminClient().from("integrations").select("account_key").eq("id", integrationId).maybeSingle();
+      const access = await getAccessTokenFor(integrationId);
+      const conn = (await xeroConnections(access)).find((c) => c.tenantId === integ?.account_key);
+      if (!conn) return false;
+      const res = await fetch(`https://api.xero.com/connections/${encodeURIComponent(conn.id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${access}` }, signal: AbortSignal.timeout(8000) });
+      return res.ok;
+    }
+    if (isGoogle(provider)) {
+      if (await sharesGoogleGrant(integrationId)) return false; // the stored token is still deleted
       const res = await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token }), signal: AbortSignal.timeout(8000) });
       return res.ok;
     }

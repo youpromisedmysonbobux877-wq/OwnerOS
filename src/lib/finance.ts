@@ -79,6 +79,22 @@ export function pctChange(cur: number, prev: number) {
   return ((cur - prev) / Math.abs(prev)) * 100;
 }
 
+/**
+ * The current cash or payables figure. Connected accounts are added together, each at its latest value; banks win over the
+ * books, which show the same money. Figures entered by hand are used when nothing connected is as recent.
+ */
+export function latestBalance(records: FinancialRecord[], kind: "cash_balance" | "accounts_payable"): { amount: number; from: "bank" | "books" | "recorded" } | null {
+  const rows = records.filter((r) => r.kind === kind).sort((a, b) => b.period.localeCompare(a.period));
+  const hand = rows.find((r) => !r.integration_id);
+  let synced = rows.filter((r) => r.integration_id);
+  const banks = synced.filter((r) => r.external_id?.startsWith("cash:bank"));
+  if (banks.length) synced = banks;
+  if (!synced.length || (hand && hand.period > synced[0].period)) return hand ? { amount: hand.amount, from: "recorded" } : null;
+  const latest = new Map<string, number>();
+  for (const r of synced) if (!latest.has(r.integration_id!)) latest.set(r.integration_id!, r.amount);
+  return { amount: [...latest.values()].reduce((s, n) => s + n, 0), from: banks.length ? "bank" : "books" };
+}
+
 export interface FinanceSummary {
   hasData: boolean;
   totalRevenue12: number;
@@ -107,6 +123,7 @@ export interface FinanceSummary {
   payable: number | null;
   cashBalance: number | null;
   cashBalanceSource: string | null;
+  cashBalanceFrom: "bank" | "books" | "recorded" | null;
   mrr: number;
   yesterdayRevenue: number;
   series: MonthRow[];
@@ -137,8 +154,8 @@ export function financeSummary(
 
   const open = invoices.filter((i) => ["open", "overdue", "partial"].includes(invoiceState(i, today)));
   const overdue = open.filter((i) => invoiceState(i, today) === "overdue");
-  const cash = records.filter((r) => r.kind === "cash_balance").sort((a, b) => b.period.localeCompare(a.period))[0];
-  const ap = records.filter((r) => r.kind === "accounts_payable").sort((a, b) => b.period.localeCompare(a.period))[0];
+  const cash = latestBalance(records, "cash_balance");
+  const ap = latestBalance(records, "accounts_payable");
   const tot12r = series.reduce((s, r) => s + r.revenue, 0);
   const tot12e = series.reduce((s, r) => s + r.expenses, 0);
   // MRR: recurring invoice lines issued last full month for subscription-like lines
@@ -177,7 +194,8 @@ export function financeSummary(
     openCount: open.length,
     payable: ap ? ap.amount : null,
     cashBalance: cash ? cash.amount : null,
-    cashBalanceSource: cash ? cash.source : null,
+    cashBalanceSource: cash ? (cash.from === "recorded" ? "manual" : "connected") : null,
+    cashBalanceFrom: cash?.from ?? null,
     mrr,
     yesterdayRevenue,
     series,

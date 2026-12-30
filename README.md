@@ -13,7 +13,7 @@ With no environment variables it runs in **demo mode**: a fictional agency ("Hal
 
 ## Go live
 
-1. Create a Supabase project. Run `supabase/migrations/0001_schema.sql`, `0002_security.sql`, then `0003_ai_providers_and_connectors.sql` (SQL editor or `supabase db push`).
+1. Create a Supabase project. Run `supabase/migrations/0001_schema.sql`, `0002_security.sql`, `0003_ai_providers_and_connectors.sql`, then the rest of the numbered files in order, including `0005_bank_accounting_sync.sql` (SQL editor or `supabase db push`).
 2. Copy `.env.example` to `.env.local` and fill in the Supabase values, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY` and `APP_URL`.
 3. In Supabase Auth, add `{APP_URL}/update-password` as a redirect URL (password resets and invites).
 4. Deploy (Vercel works out of the box). Set the same variables there.
@@ -62,11 +62,22 @@ Each owner or manager connects their own API key in Integrations or Settings →
 | OneDrive | syncs | read-only files | same |
 | Excel | syncs | read workbooks; appends rows only after confirmation | same |
 | Microsoft Teams | syncs | read chats (`Chat.Read` needs admin consent in most tenants) | same |
-| QuickBooks, Xero, Stripe, HubSpot | connect only | tokens stored; data sync not built yet | see `.env.example` |
-| Plaid | planned | Plaid Link widget still to be added | `PLAID_*` |
+| QuickBooks Online | syncs | invoices, sales receipts, payments, purchases, bills, balances, Profit and Loss (reads only) | `QUICKBOOKS_CLIENT_ID`, `QUICKBOOKS_CLIENT_SECRET`, `QUICKBOOKS_ENVIRONMENT` |
+| Xero | syncs | invoices, bills, payments, spend transactions, Bank Summary, Profit and Loss (read-only scopes) | `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET` |
+| Bank accounts (Plaid) | syncs | read-only balances and transactions | `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`, optional `PLAID_COUNTRY_CODES` |
+| Stripe, HubSpot | connect only | tokens stored; data sync not built yet | see `.env.example` |
 | Slack, Dropbox, Zoom | planned | listed, not connectable | — |
 
 Register `{APP_URL}/api/integrations/{id}/callback` as a redirect URL with Google and Microsoft for every id you enable (e.g. `gmail`, `google_drive`, `google_docs`, `google_sheets`, `google_calendar`, `outlook`, `microsoft_calendar`, `onedrive`, `excel`, `teams`), and with the other providers as before.
+
+### Bank and accounting data
+
+- **One source of truth.** A business connects one accounting company at a time. While it's connected, bank data updates cash and the Bank tab but not expenses, because the books already contain the same purchases. Without accounting software, settled bank spending counts as expenses (transfers, card and loan payments, and anything already entered by hand are left out), and the owner can switch any transaction on or off.
+- **Totals match the books.** Documents don't show payroll, journal entries, credits or sales tax, so the difference from the service's own Profit and Loss is stored as one "Other activity" record per month.
+- **Not covered:** bank deposits don't create revenue, refunds don't reduce "cash collected", and accounts in another currency than the business are listed but not added to totals. A company whose books use another currency is refused with an explanation.
+- Synced invoices and expenses are read-only in OwnerOS while connected. History covers 24 months, plus older unpaid invoices.
+- Callback URLs: `{APP_URL}/api/integrations/quickbooks/callback`, `{APP_URL}/api/integrations/xero/callback`. Plaid's webhook (`{APP_URL}/api/integrations/webhooks/plaid`) is registered automatically.
+- Xero apps need the granular scopes listed on the Xero card (required for apps created since March 2026).
 
 Sync runs on connect, on demand ("Sync now"), when the Integrations page or the AI needs fresh data, daily via cron, and on provider webhooks (Microsoft Graph subscriptions and Google Calendar/Drive channels, HTTPS only; set `INTEGRATION_WEBHOOKS=off` to disable). Syncs are incremental (Gmail history, Calendar sync tokens, Drive changes, Graph delta), deduplicated, retried on rate limits, recorded in a history, and one failing account never affects the others. Expired or revoked access shows "Reconnect".
 
@@ -78,6 +89,7 @@ Several accounts per service are supported. Synced content is visible to the own
 npm test                      # unit tests (crypto, connectors, sync, provider errors)
 # database permissions (needs Postgres): apply supabase/tests/supabase_stub.sql + migrations, then
 psql -v ON_ERROR_STOP=1 -f supabase/tests/integrations_rls.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/bank_accounting_rls.sql   # on its own fresh database
 ```
 
 ## Stack
