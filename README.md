@@ -13,12 +13,12 @@ With no environment variables it runs in **demo mode**: a fictional agency ("Hal
 
 ## Go live
 
-1. Create a Supabase project. Run `supabase/migrations/0001_schema.sql`, `0002_security.sql`, then `0003_ai_providers_and_connectors.sql` (SQL editor or `supabase db push`).
+1. Create a Supabase project. Run `supabase/migrations/0001_schema.sql`, `0002_security.sql`, `0003_ai_providers_and_connectors.sql`, then `0006_weekly_summary.sql` (SQL editor or `supabase db push`).
 2. Copy `.env.example` to `.env.local` and fill in the Supabase values, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY` and `APP_URL`.
 3. In Supabase Auth, add `{APP_URL}/update-password` as a redirect URL (password resets and invites).
 4. Deploy (Vercel works out of the box). Set the same variables there.
 5. Optional: add `AI_GATEWAY_API_KEY` for OwnerOS AI, and the credentials for each integration you want. Until then, the AI uses built-in rules over your own data and says so.
-6. Optional: set `CRON_SECRET` so the daily background sync (`vercel.json`) can run.
+6. Optional: set `CRON_SECRET` so the daily background sync (`vercel.json`) can run. The weekly summary email needs it too.
 
 ## What's inside
 
@@ -35,7 +35,7 @@ With no environment variables it runs in **demo mode**: a fictional agency ("Hal
 - **Row-level security on every table** (forced). Employees can read only their own record, tasks, time, timesheets and documents shared with employees. Financial tables are owner-only.
 - **Server-side secrets only.** OAuth tokens are encrypted with AES-256-GCM before storage, in a table no browser client can read. OAuth uses signed, expiring state plus an httpOnly nonce cookie.
 - **Read-only financial access.** Integrations request read scopes. OwnerOS never initiates payments or transfers.
-- **No automatic email.** The AI drafts; "Save as draft" puts a draft in your mailbox; you send it.
+- **No automatic email.** The AI drafts; "Save as draft" puts a draft in your mailbox; you send it. The one exception is the weekly summary, which goes only to the owner who turned it on.
 - **AI guardrails.** Answers come only from your data via tools that respect your role. It proposes tasks; you confirm each one. Tool data is treated as data, not instructions.
 - **Audit log** for time edits, timesheet decisions, permission changes and connections.
 - **Time is not automatically payable.** Hours become payable only after a timesheet is approved.
@@ -72,12 +72,22 @@ Sync runs on connect, on demand ("Sync now"), when the Integrations page or the 
 
 Several accounts per service are supported. Synced content is visible to the owner and to the person who connected the account; managers see it only if it's shared. Per account, AI access can be switched off.
 
+## Weekly summary email
+
+Owners turn it on in Settings → Notifications, pick a day, preview it, or send themselves one. It covers the seven full days before that day: what changed compared with the week before, who owes money, and what to do next. It is off by default.
+
+- Every figure is computed from the business's records. AI only writes the opening lines and the reason beside each step. If it is unavailable, or its text contains a figure that isn't in the facts, plain built-in wording is used.
+- AI provider, spending limit and data sharing follow the person's settings in Integrations → AI providers ("Weekly summary email").
+- `/api/weekly-summary/cron` runs daily at 12:00 UTC and sends the summaries due that day in each owner's time zone. Each week is sent at most once. Failures are retried on the next two days.
+- It needs migration `0006_weekly_summary.sql`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_URL` and the email-sending variables.
+
 ## Tests
 
 ```bash
 npm test                      # unit tests (crypto, connectors, sync, provider errors)
 # database permissions (needs Postgres): apply supabase/tests/supabase_stub.sql + migrations, then
 psql -v ON_ERROR_STOP=1 -f supabase/tests/integrations_rls.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/weekly_summary_rls.sql   # on a fresh database
 ```
 
 ## Stack
