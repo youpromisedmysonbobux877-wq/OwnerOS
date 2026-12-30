@@ -9,6 +9,9 @@ import { Field, Spinner } from "@/components/app/primitives";
 import { getSupabase, supabaseConfigured } from "@/lib/data/supabase-client";
 import { setStoredMode, useSession } from "@/lib/session";
 
+// Starting the demo remounts this page, so where to go next can't live in component state.
+let demoTarget: string | null = null;
+
 export default function LoginPage() {
   const router = useRouter();
   const { startDemo, refresh, status, role } = useSession();
@@ -18,7 +21,8 @@ export default function LoginPage() {
   const [pending, setPending] = React.useState(false);
 
   React.useEffect(() => {
-    if (status === "ready") router.replace(role === "employee" ? "/portal" : "/dashboard");
+    if (status === "ready") router.replace(demoTarget ?? (role === "employee" ? "/portal" : "/dashboard"));
+    if (status === "client_portal") router.replace("/client");
     if (status === "needs_onboarding") router.replace("/onboarding");
   }, [status, role, router]);
 
@@ -26,6 +30,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setPending(true);
+    demoTarget = null;
     try {
       setStoredMode("live");
       const { error } = await getSupabase().auth.signInWithPassword({ email, password });
@@ -41,7 +46,7 @@ export default function LoginPage() {
   return (
     <AuthCard
       title="Sign in to OwnerOS"
-      subtitle="Owners, managers, and employees all sign in here."
+      subtitle="Owners, managers, employees, and clients all sign in here."
       footer={<>New to OwnerOS? <Link href="/signup" className="font-medium text-foreground underline-offset-4 hover:underline">Create an account</Link></>}
     >
       {!supabaseConfigured && (
@@ -62,8 +67,9 @@ export default function LoginPage() {
       </form>
       <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
       <div className="grid gap-2">
-        <Button variant="outline" onClick={() => { startDemo("owner"); router.push("/dashboard"); }}>Explore demo as an owner</Button>
-        <Button variant="ghost" size="sm" onClick={() => { startDemo("employee"); router.push("/portal"); }}>Explore demo as an employee</Button>
+        <Button variant="outline" onClick={() => { demoTarget = null; startDemo("owner"); router.push("/dashboard"); }}>Explore demo as an owner</Button>
+        <Button variant="ghost" size="sm" onClick={() => { demoTarget = null; startDemo("employee"); router.push("/portal"); }}>Explore demo as an employee</Button>
+        <Button variant="ghost" size="sm" onClick={() => { demoTarget = "/client"; startDemo("owner"); router.push("/client"); }}>Explore demo as a client</Button>
       </div>
     </AuthCard>
   );
