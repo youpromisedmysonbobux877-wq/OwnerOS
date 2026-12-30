@@ -147,7 +147,12 @@ export async function getAccessTokenFor(integrationId: string): Promise<string> 
   try {
     fresh = await tokenRequest(integ.provider, { grant_type: "refresh_token", refresh_token: decryptSecret(tok.refresh_token_encrypted) });
   } catch (e) {
-    if (e instanceof HttpError && /invalid_grant|unauthorized_client|invalid_client/.test(e.message)) {
+    // The app's own credentials are wrong or expired: nobody's access was revoked, so accounts stay connected and recover once it's fixed.
+    if (e instanceof HttpError && /unauthorized_client|invalid_client/.test(e.message)) {
+      console.error(`${integ.provider}: the provider rejected the server's client ID or secret`);
+      throw new HttpError(502, "The provider rejected OwnerOS's own app credentials. The client ID or secret on the server needs updating; this account doesn't need to reconnect.");
+    }
+    if (e instanceof HttpError && /invalid_grant/.test(e.message)) {
       await markExpired(integ.id, "Access was revoked or expired at the provider.");
       throw new ReconnectRequired();
     }
@@ -161,13 +166,25 @@ export async function markExpired(integrationId: string, reason: string) {
   await adminClient().from("integrations").update({ status: "expired", last_error: reason, last_error_at: new Date().toISOString(), sync_status: "error" }).eq("id", integrationId);
 }
 
+const isGoogle = (provider: string) => !!PROVIDERS[provider]?.tokenUrl().includes("googleapis.com");
+
+/** Google revokes the person's whole grant for the app, not one token, so another service using the same account would stop working too. */
+async function sharesGoogleGrant(integrationId: string) {
+  const admin = adminClient();
+  const { data: integ } = await admin.from("integrations").select("account_key").eq("id", integrationId).maybeSingle();
+  if (!integ?.account_key) return false;
+  const { data } = await admin.from("integrations").select("id").eq("account_key", integ.account_key).eq("status", "connected").in("provider", Object.keys(PROVIDERS).filter(isGoogle)).neq("id", integrationId).limit(1);
+  return !!data?.length;
+}
+
 /** Best-effort token revocation at the provider when someone disconnects. */
 export async function revokeAtProvider(provider: string, integrationId: string): Promise<boolean> {
   const { data: tok } = await adminClient().from("integration_tokens").select("*").eq("integration_id", integrationId).maybeSingle();
   if (!tok) return false;
   const token = decryptSecret(tok.refresh_token_encrypted ?? tok.access_token_encrypted);
   try {
-    if (PROVIDERS[provider]?.tokenUrl().includes("googleapis.com")) {
+    if (isGoogle(provider)) {
+      if (await sharesGoogleGrant(integrationId)) return false; // the stored token is still deleted
       const res = await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token }), signal: AbortSignal.timeout(8000) });
       return res.ok;
     }

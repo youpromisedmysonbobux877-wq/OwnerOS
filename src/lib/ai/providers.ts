@@ -131,3 +131,10 @@ export function estimateCost(provider: string, model: string, inputTokens: numbe
   if (!p) return null;
   return (inputTokens * p.input + outputTokens * p.output) / 1_000_000;
 }
+
+/** Cost to count against a spending limit when the model has no known price: the provider's highest listed price. */
+export function limitCost(provider: string, inputTokens: number, outputTokens: number): number {
+  const prices = (aiProvider(provider)?.models ?? []).flatMap((m) => (m.price ? [m.price] : []));
+  const max = (k: "input" | "output") => Math.max(0, ...prices.map((p) => p[k]));
+  return (inputTokens * max("input") + outputTokens * max("output")) / 1_000_000;
+}

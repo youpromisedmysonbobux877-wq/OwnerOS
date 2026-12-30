@@ -89,11 +89,11 @@ export const INTEGRATIONS: IntegrationDef[] = [
   {
     id: "google_calendar", hub: "productivity", availability: "available", multiAccount: true, name: "Google Calendar", category: "Calendar",
     description: "Show meetings in briefings and add events you schedule.", access: "Read and create events",
-    auth: "oauth2", scopes: ["https://www.googleapis.com/auth/calendar.events"], readOnly: false,
+    auth: "oauth2", scopes: ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.calendars.readonly"], readOnly: false,
     env: [{ name: "GOOGLE_CLIENT_ID", note: "Same Google OAuth client as Gmail" }, { name: "GOOGLE_CLIENT_SECRET", note: "Server only" }],
     docs: "https://developers.google.com/workspace/calendar/api/auth",
     capabilities: ["Syncs meetings from 30 days ago onward, incrementally", "Links meetings to clients by attendee email", "Creates events only after you confirm them"],
-    permissions: ["See and create events on your calendars (calendar.events)"],
+    permissions: ["See the name of your calendar, to tell accounts apart (calendar.calendars.readonly)", "See and create events on your calendars (calendar.events)"],
   },
   {
     id: "microsoft_calendar", hub: "productivity", availability: "available", multiAccount: true, name: "Microsoft Calendar", category: "Calendar",
