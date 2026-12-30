@@ -42,6 +42,16 @@ With no environment variables it runs in **demo mode**: a fictional agency ("Hal
 - **Time is not automatically payable.** Hours become payable only after a timesheet is approved.
 - Server routes check the bearer token, business membership and role, and are rate limited. Competitor research only fetches public addresses (private and metadata IPs are blocked).
 
+## Client portal
+
+Each client can get a private page at `/client` to view and pay invoices, approve or decline quotes, share files and message the business. The owner manages it in **Clients → Client portal**, or in the Client portal tab of a client.
+
+- **Setup:** run `supabase/migrations/0007_client_portal.sql` (after `0004`), and add `{APP_URL}/client/accept` as a redirect URL in Supabase Auth. Keep "Confirm email" switched on. Set up custom SMTP in Supabase so confirmation emails reach clients. There are no new environment variables: invitations and notices use `RESEND_API_KEY` and `EMAIL_FROM`. Without them, the owner copies the invitation link instead.
+- **Access:** clients are not business members and can't read any table. They only call the `client_portal_*` database functions, which check their access every time and return listed fields for that one client. Accepting an invitation needs both the link and a confirmed login with the invited address. Links work once and for 14 days.
+- **Clients see:** sent, partly paid and paid invoices, sent and answered quotes, shared files and messages. They don't see drafts, void invoices, invoice notes, or any CRM notes, tags or deals.
+- **Who does what:** only the owner can invite people and manage quotes, because both reveal prices. Managers can message and share files.
+- **Quotes:** only the client can approve one. Editing a sent quote starts a new version, and an approved quote is locked.
+
 ## Integrations
 
 Everything lives on the **Integrations** page (owners and managers). Each card says whether it is available, connect-only or planned; nothing is shown as connected unless the provider confirmed it.
@@ -91,6 +101,7 @@ npm test                      # unit tests (crypto, connectors, sync, provider e
 psql -v ON_ERROR_STOP=1 -f supabase/tests/integrations_rls.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/payments.sql      # on its own fresh database
 # online payments against a real database API: see supabase/tests/payments_api_setup.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/client_portal_rls.sql   # on a fresh database
 ```
 
 ## Stack

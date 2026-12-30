@@ -720,6 +720,21 @@ export function buildDemoData(): Db {
     ai_recommendations: [],
     competitors,
     audit_logs: [],
+    client_portal_users: [
+      { ...base, id: "cp-northwind", client_id: "c-northwind", email: "olivia@northwindhealth.example", user_id: "demo-client", status: "active" as const, token_expires_at: null, accepted_at: iso(subDays(now, 40)), last_seen_at: iso(subDays(now, 1)) },
+    ],
+    quotes: [
+      { ...base, id: "q-portal", client_id: "c-northwind", number: "Q-1002", title: "Patient portal redesign", issue_date: d(subDays(today, 3)), valid_until: d(addDays(today, 27)), status: "sent" as const, items: [{ description: "Discovery and user interviews", quantity: 1, unit_price: 4800 }, { description: "UX and interface design", quantity: 1, unit_price: 14500 }, { description: "Usability testing rounds", quantity: 2, unit_price: 1600 }], tax_rate: 0, total: 22500, notes: "Work can start two weeks after approval. Half is billed at the start and half on delivery.", revision: 1, sent_at: iso(subDays(now, 3)), responded_at: null, responded_by_name: null, responded_by_email: null, response_note: null, invoice_id: null, source: "demo" as const, created_at: iso(subDays(now, 3)) },
+      { ...base, id: "q-report", client_id: "c-northwind", number: "Q-1001", title: "Annual report design", issue_date: d(subDays(today, 45)), valid_until: d(subDays(today, 15)), status: "approved" as const, items: [{ description: "Annual report design, 32 pages", quantity: 1, unit_price: 6200 }], tax_rate: 0, total: 6200, notes: null, revision: 1, sent_at: iso(subDays(now, 45)), responded_at: iso(subDays(now, 41)), responded_by_name: "Olivia Bennett", responded_by_email: "olivia@northwindhealth.example", response_note: "Looks good, please go ahead.", invoice_id: null, source: "demo" as const, created_at: iso(subDays(now, 45)) },
+    ],
+    client_files: [
+      { ...base, id: "cf-1", client_id: "c-northwind", name: "Q4 roadmap review.pdf", storage_path: "demo/cf-1", mime_type: "application/pdf", size_bytes: 842000, from_client: false, uploaded_by: "Alex Morgan", created_at: iso(subDays(now, 6)) },
+      { ...base, id: "cf-2", client_id: "c-northwind", name: "Updated logo files.zip", storage_path: "demo/cf-2", mime_type: "application/zip", size_bytes: 3120000, from_client: true, uploaded_by: "Olivia Bennett", created_at: iso(subDays(now, 2)) },
+    ],
+    client_messages: [
+      { ...base, id: "cm-3", client_id: "c-northwind", from_client: true, author_name: "Olivia Bennett", body: "Thanks! I've added our updated logo files. Could testing start before the end of next month?", read_at: null, created_at: iso(subDays(now, 1)) },
+      { ...base, id: "cm-2", client_id: "c-northwind", from_client: false, author_name: "Alex Morgan", body: "Hi Olivia, I've sent over the quote for the patient portal redesign. Happy to walk you through it.", read_at: iso(subDays(now, 2)), created_at: iso(subDays(now, 3)) },
+    ],
     role_permissions: [{ ...base, id: id("rp"), role: "manager" as const, permission: "approve_timesheets", allowed: true }],
   };
 }
